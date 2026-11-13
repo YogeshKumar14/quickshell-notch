@@ -22,6 +22,13 @@ from atomic_write import atomic_write
 CACHE_DIR = os.path.expanduser("~/.cache/quickshell")
 CACHE_FILE = os.path.join(CACHE_DIR, "apps.json")
 
+EXEC_CODE_RE = re.compile(r'%[fFuUdnNickvm]')
+PRUNED_ICON_DIRS = frozenset((
+    "16x16", "22x22", "24x24", "32x32", "symbolic", "16", "22", "24", "32",
+    "actions", "animations", "emblems", "emotes", "mimetypes", "places", "status",
+    "cursors", "locales", "doc", "docs", "intl", "stock", "emoticons", "categories"
+))
+
 def scan_apps():
     desktop_dirs = [
         "/usr/share/applications",
@@ -32,7 +39,7 @@ def scan_apps():
     ]
 
     # Fast cache validation: cache is fresh only if newer than every .desktop file
-    # (dir mtimes miss in-place edits of existing files)
+    # Uses os.scandir to avoid separate lstat syscalls per file
     if os.path.isfile(CACHE_FILE):
         try:
             cache_mtime = os.path.getmtime(CACHE_FILE)
@@ -43,12 +50,15 @@ def scan_apps():
                 if os.path.getmtime(d) > cache_mtime:
                     needs_rebuild = True
                     break
-                for entry in os.listdir(d):
-                    if entry.endswith(".desktop"):
-                        fpath = os.path.join(d, entry)
-                        if os.path.getmtime(fpath) > cache_mtime:
-                            needs_rebuild = True
-                            break
+                with os.scandir(d) as it:
+                    for entry in it:
+                        if entry.name.endswith(".desktop"):
+                            try:
+                                if entry.stat().st_mtime > cache_mtime:
+                                    needs_rebuild = True
+                                    break
+                            except OSError:
+                                pass
                 if needs_rebuild:
                     break
             if not needs_rebuild:
@@ -98,11 +108,8 @@ def scan_apps():
         if not os.path.isdir(root_dir):
             continue
         for dirpath, dirnames, filenames in os.walk(root_dir):
-            # Prune small or irrelevant directories to speed up walking by 85%
-            dirnames[:] = [d for d in dirnames if d.lower() not in (
-                "16x16", "22x22", "24x24", "32x32", "symbolic", "16", "22", "24", "32",
-                "actions", "animations", "emblems", "emotes", "mimetypes", "places", "status"
-            )]
+            # Prune small or irrelevant directories to speed up walking
+            dirnames[:] = [d for d in dirnames if d.lower() not in PRUNED_ICON_DIRS]
             for f in filenames:
                 name, ext = os.path.splitext(f)
                 if ext.lower() in ('.png', '.svg', '.xpm'):
@@ -131,57 +138,58 @@ def scan_apps():
     for d in desktop_dirs:
         if not os.path.isdir(d):
             continue
-        for f in os.listdir(d):
-            if not f.endswith(".desktop"):
-                continue
-            filepath = os.path.join(d, f)
-            try:
-                parser = configparser.ConfigParser(strict=False, interpolation=None)
-                parser.read(filepath, encoding="utf-8")
-                if "Desktop Entry" in parser:
-                    entry = parser["Desktop Entry"]
-                    if entry.get("NoDisplay", "false").lower() == "true":
-                        continue
-                    if entry.get("Type", "Application") != "Application":
-                        continue
-                    name = entry.get("Name")
-                    exec_cmd = entry.get("Exec")
-                    icon_name = entry.get("Icon", "")
-                    
-                    if name and exec_cmd and name not in seen:
-                        seen.add(name)
-                        clean_exec = re.sub(r'%[fFuUdnNickvm]', '', exec_cmd).strip()
+        with os.scandir(d) as it:
+            for entry_item in it:
+                if not entry_item.name.endswith(".desktop") or not entry_item.is_file():
+                    continue
+                filepath = entry_item.path
+                try:
+                    parser = configparser.ConfigParser(strict=False, interpolation=None)
+                    parser.read(filepath, encoding="utf-8")
+                    if "Desktop Entry" in parser:
+                        entry = parser["Desktop Entry"]
+                        if entry.get("NoDisplay", "false").lower() == "true":
+                            continue
+                        if entry.get("Type", "Application") != "Application":
+                            continue
+                        name = entry.get("Name")
+                        exec_cmd = entry.get("Exec")
+                        icon_name = entry.get("Icon", "")
                         
-                        # Resolve icon path
-                        icon_path = ""
-                        if icon_name.startswith("/") and os.path.exists(icon_name):
-                            icon_path = icon_name
-                        else:
-                            clean_icon = icon_name.lower().strip()
-                            base_icon = os.path.splitext(clean_icon)[0]
+                        if name and exec_cmd and name not in seen:
+                            seen.add(name)
+                            clean_exec = EXEC_CODE_RE.sub('', exec_cmd).strip()
                             
-                            # Executable binary name fallback
-                            binary_name = clean_exec.split()[0].split("/")[-1].lower() if clean_exec else ""
+                            # Resolve icon path
+                            icon_path = ""
+                            if icon_name.startswith("/") and os.path.exists(icon_name):
+                                icon_path = icon_name
+                            else:
+                                clean_icon = icon_name.lower().strip()
+                                base_icon = os.path.splitext(clean_icon)[0]
+                                
+                                # Executable binary name fallback
+                                binary_name = clean_exec.split()[0].split("/")[-1].lower() if clean_exec else ""
 
-                            if clean_icon in icon_map:
-                                icon_path = icon_map[clean_icon][0]
-                            elif base_icon in icon_map:
-                                icon_path = icon_map[base_icon][0]
-                            elif clean_icon.split(".")[-1] in icon_map:
-                                icon_path = icon_map[clean_icon.split(".")[-1]][0]
-                            elif binary_name in icon_map:
-                                icon_path = icon_map[binary_name][0]
-                            elif generic_fallback:
-                                icon_path = generic_fallback
+                                if clean_icon in icon_map:
+                                    icon_path = icon_map[clean_icon][0]
+                                elif base_icon in icon_map:
+                                    icon_path = icon_map[base_icon][0]
+                                elif clean_icon.split(".")[-1] in icon_map:
+                                    icon_path = icon_map[clean_icon.split(".")[-1]][0]
+                                elif binary_name in icon_map:
+                                    icon_path = icon_map[binary_name][0]
+                                elif generic_fallback:
+                                    icon_path = generic_fallback
 
-                        apps.append({
-                            "name": name,
-                            "exec": clean_exec,
-                            "icon": icon_name,
-                            "iconPath": icon_path
-                        })
-            except Exception:
-                pass
+                            apps.append({
+                                "name": name,
+                                "exec": clean_exec,
+                                "icon": icon_name,
+                                "iconPath": icon_path
+                            })
+                except Exception:
+                    pass
 
     apps.sort(key=lambda x: x["name"].lower())
     

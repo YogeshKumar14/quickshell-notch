@@ -41,7 +41,9 @@ def ensure_thumb(full_path):
     # Fast skip if thumb exists, is non-empty, and is newer than original
     if os.path.isfile(thumb_path):
         try:
-            if os.path.getmtime(thumb_path) >= os.path.getmtime(full_path) and os.path.getsize(thumb_path) > 0:
+            thumb_stat = os.stat(thumb_path)
+            orig_stat = os.stat(full_path)
+            if thumb_stat.st_mtime >= orig_stat.st_mtime and thumb_stat.st_size > 0:
                 return thumb_path
         except OSError:
             pass
@@ -101,18 +103,20 @@ def scan(target_dir=""):
         if not os.path.isdir(d):
             continue
         folder_name = os.path.basename(d)
-        for entry in os.listdir(d):
-            full_path = os.path.join(d, entry)
-            if not os.path.isfile(full_path):
-                continue
-            ext = os.path.splitext(entry)[1].lower()
-            if ext in valid_exts and full_path not in seen:
-                seen.add(full_path)
-                name = os.path.splitext(entry)[0].replace("-", " ").replace("_", " ").title()
-                items_to_process.append((name, entry, full_path, folder_name))
+        with os.scandir(d) as it:
+            for entry in it:
+                if not entry.is_file():
+                    continue
+                ext = os.path.splitext(entry.name)[1].lower()
+                if ext in valid_exts:
+                    full_path = entry.path
+                    if full_path not in seen:
+                        seen.add(full_path)
+                        name = os.path.splitext(entry.name)[0].replace("-", " ").replace("_", " ").title()
+                        items_to_process.append((name, entry.name, full_path, folder_name))
 
-    # Process thumbnails in parallel (bound workers to host core count, max 2 on dual-core systems)
-    workers = min(2, os.cpu_count() or 1)
+    # Process thumbnails in parallel (bound workers to host core count, max 4)
+    workers = min(4, os.cpu_count() or 1)
     with ThreadPoolExecutor(max_workers=workers) as executor:
         wallpapers = list(executor.map(process_wallpaper, items_to_process))
 

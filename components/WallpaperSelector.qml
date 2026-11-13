@@ -153,19 +153,18 @@ FocusScope {
         // Search Card Pill (Left Column, 130px)
         Rectangle {
             Layout.preferredWidth: 130
-            Layout.preferredHeight: 60
-            Layout.alignment: Qt.AlignVCenter
-            radius: 12
-            color: "#1C1C1E"
-            border.color: searchInput.activeFocus ? Style.accent : "#2C2C2E"
+            Layout.fillHeight: true
+            radius: Style.radiusLarge
+            color: Style.cardBg
+            border.color: searchInput.activeFocus ? Style.accent : Style.cardBorder
             border.width: searchInput.activeFocus ? 1.5 : 1.0
 
             Behavior on border.color { ColorAnimation { duration: 120 } }
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 6
-                spacing: 2
+                anchors.margins: 8
+                spacing: 4
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -174,7 +173,7 @@ FocusScope {
                     M3Icon {
                         name: "search"
                         color: searchInput.activeFocus ? Style.accent : Style.textMuted
-                        size: 13
+                        size: 14
                     }
 
                     TextInput {
@@ -230,6 +229,8 @@ FocusScope {
                     }
                 }
 
+                Item { Layout.fillHeight: true }
+
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 4
@@ -267,7 +268,7 @@ FocusScope {
                 model: wallModel
 
                 delegate: Item {
-                    width: 104
+                    width: 128
                     height: wallListView.height
 
                     property bool isSelected: index === root.selectedIndex
@@ -275,12 +276,9 @@ FocusScope {
 
                     Item {
                         id: wallCard
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        height: 60
+                        anchors.fill: parent
 
-                        scale: (root.buttonAnims && cardMouse.pressed) ? 0.90 : ((root.buttonAnims && (isSelected || isHovered)) ? 1.05 : 1.0)
+                        scale: (root.buttonAnims && cardMouse.pressed) ? 0.92 : ((root.buttonAnims && (isSelected || isHovered)) ? 1.04 : 1.0)
                         Behavior on scale { enabled: root.buttonAnims; SpringAnimation { spring: root.highlightSpringTension; damping: root.highlightSpringDamping } }
 
                         // 1. Source Image (hidden offscreen)
@@ -293,15 +291,15 @@ FocusScope {
                             smooth: true
                             mipmap: true
                             visible: false
-                            sourceSize.width: 208
-                            sourceSize.height: 120
+                            sourceSize.width: 256
+                            sourceSize.height: 188
                         }
 
                         // 2. Vector Mask Shape (Antialiased Squircle)
                         Rectangle {
                             id: wallMask
                             anchors.fill: parent
-                            radius: 12
+                            radius: Style.radiusLarge
                             color: "#000000"
                             visible: false
                             smooth: true
@@ -311,8 +309,8 @@ FocusScope {
                         // 3. Card Base Background
                         Rectangle {
                             anchors.fill: parent
-                            radius: 12
-                            color: isSelected ? "#2C2C2E" : (isHovered ? "#242426" : "#1C1C1E")
+                            radius: Style.radiusLarge
+                            color: isSelected ? Style.cardBgHover : (isHovered ? "#242426" : Style.cardBg)
                             smooth: true
                             antialiasing: true
                         }
@@ -329,7 +327,7 @@ FocusScope {
                         // 5. Random Wallpaper Delegate Style
                         Rectangle {
                             anchors.fill: parent
-                            radius: 12
+                            radius: Style.radiusLarge
                             color: "#242426"
                             visible: model.path === "random"
                             smooth: true
@@ -337,19 +335,19 @@ FocusScope {
 
                             ColumnLayout {
                                 anchors.centerIn: parent
-                                spacing: 2
+                                spacing: 4
 
                                 M3Icon {
                                     Layout.alignment: Qt.AlignHCenter
                                     name: "wallpaper"
                                     color: Style.accent
-                                    size: 24
+                                    size: 28
                                 }
 
                                 Text {
                                     text: "Random"
                                     font.family: Style.fontFamily
-                                    font.pixelSize: 9
+                                    font.pixelSize: 10
                                     font.weight: Font.Bold
                                     color: "#FFFFFF"
                                 }
@@ -361,13 +359,13 @@ FocusScope {
                             anchors.left: parent.left
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
-                            height: 22
+                            height: 26
                             visible: model.path !== "random"
 
                             Rectangle {
                                 anchors.fill: parent
-                                bottomLeftRadius: 12
-                                bottomRightRadius: 12
+                                bottomLeftRadius: Style.radiusLarge
+                                bottomRightRadius: Style.radiusLarge
                                 topLeftRadius: 0
                                 topRightRadius: 0
                                 color: "transparent"
@@ -384,7 +382,7 @@ FocusScope {
                                 anchors.margins: 5
                                 text: model.name
                                 font.family: Style.fontFamily
-                                font.pixelSize: 8
+                                font.pixelSize: 9
                                 font.weight: Font.Bold
                                 color: "#FFFFFF"
                                 elide: Text.ElideRight
@@ -394,7 +392,7 @@ FocusScope {
                         // 7. Magic Highlight & Active Border Overlay
                         Rectangle {
                             anchors.fill: parent
-                            radius: 12
+                            radius: Style.radiusLarge
                             color: "transparent"
                             border.color: isSelected ? Style.accent : (isHovered ? "#5A5A5E" : Qt.rgba(255, 255, 255, 0.12))
                             border.width: isSelected ? 2.0 : 1.0

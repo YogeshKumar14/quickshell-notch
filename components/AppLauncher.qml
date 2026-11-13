@@ -102,9 +102,8 @@ FocusScope {
         // Search Card Pill (Left Column, 130px)
         Rectangle {
             Layout.preferredWidth: 130
-            Layout.preferredHeight: 60
-            Layout.alignment: Qt.AlignVCenter
-            radius: 12
+            Layout.fillHeight: true
+            radius: Style.radiusLarge
             color: Style.cardBg
             border.color: searchAppInput.activeFocus ? Style.accent : Style.cardBorder
             border.width: searchAppInput.activeFocus ? 1.5 : 1.0
@@ -113,8 +112,8 @@ FocusScope {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 6
-                spacing: 2
+                anchors.margins: 8
+                spacing: 4
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -123,7 +122,7 @@ FocusScope {
                     M3Icon {
                         name: "search"
                         color: searchAppInput.activeFocus ? Style.accent : Style.textMuted
-                        size: 13
+                        size: 14
                     }
 
                     TextInput {
@@ -179,6 +178,8 @@ FocusScope {
                     }
                 }
 
+                Item { Layout.fillHeight: true }
+
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 4
@@ -216,25 +217,22 @@ FocusScope {
                 model: appModel
 
                 delegate: Item {
-                    width: 56
+                    width: 68
                     height: appListView.height
 
                     property bool isSelected: index === root.selectedIndex
                     property bool isHovered: appM.containsMouse
 
                     Rectangle {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        height: 60
-                        radius: 12
+                        anchors.fill: parent
+                        radius: Style.radiusLarge
                         color: isSelected ? Style.cardBgHover : (isHovered ? "#242426" : Style.cardBg)
                         border.color: isSelected ? Style.accent : (isHovered ? Style.cardBorder : Qt.rgba(255, 255, 255, 0.12))
                         border.width: isSelected ? 2.0 : 1.0
                         smooth: true
                         antialiasing: true
 
-                        scale: (root.buttonAnims && appM.pressed) ? 0.90 : ((root.buttonAnims && (isSelected || isHovered)) ? 1.05 : 1.0)
+                        scale: (root.buttonAnims && appM.pressed) ? 0.92 : ((root.buttonAnims && (isSelected || isHovered)) ? 1.04 : 1.0)
                         Behavior on scale {
                             enabled: root.buttonAnims
                             SpringAnimation { spring: root.highlightSpringTension; damping: root.highlightSpringDamping }
@@ -245,20 +243,20 @@ FocusScope {
 
                         ColumnLayout {
                             anchors.centerIn: parent
-                            spacing: 2
+                            spacing: 4
 
                             Item {
                                 Layout.alignment: Qt.AlignHCenter
-                                Layout.preferredWidth: 28
-                                Layout.preferredHeight: 28
+                                Layout.preferredWidth: 32
+                                Layout.preferredHeight: 32
 
                                 Image {
                                     id: appIcon
                                     anchors.fill: parent
                                     source: model.iconPath ? "file://" + model.iconPath : ""
                                     fillMode: Image.PreserveAspectFit
-                                    sourceSize.width: 56
-                                    sourceSize.height: 56
+                                    sourceSize.width: 64
+                                    sourceSize.height: 64
                                     smooth: true
                                     asynchronous: true
                                     visible: status === Image.Ready
@@ -269,19 +267,20 @@ FocusScope {
                                     visible: appIcon.status !== Image.Ready
                                     name: "apps"
                                     color: Style.accent
-                                    size: 22
+                                    size: 24
                                 }
                             }
 
                             Text {
                                 text: model.name
                                 font.family: Style.fontFamily
-                                font.pixelSize: 9
+                                font.pixelSize: 10
                                 font.weight: isSelected ? Font.Bold : Font.Normal
                                 color: isSelected ? Style.textPrimary : Style.textSecondary
                                 elide: Text.ElideRight
                                 horizontalAlignment: Text.AlignHCenter
-                                Layout.maximumWidth: 50
+                                Layout.maximumWidth: 58
+                                Layout.alignment: Qt.AlignHCenter
                             }
                         }
 

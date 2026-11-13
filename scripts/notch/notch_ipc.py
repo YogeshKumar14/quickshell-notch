@@ -40,10 +40,11 @@ Usage:
     python3 notch_ipc.py osd:vol:75
 """
 
+import os
 import sys
 import socket
 
-SOCK_PATH = "/tmp/quickshell-notch.sock"
+SOCK_PATH = os.environ.get("QUICK_SHELL_NOTCH_SOCK", "/tmp/quickshell-notch.sock")
 
 
 def send_command(cmd: str) -> None:
