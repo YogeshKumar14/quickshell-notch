@@ -154,6 +154,9 @@ FocusScope {
         Rectangle {
             Layout.preferredWidth: 130
             Layout.fillHeight: true
+            Layout.topMargin: 5
+            Layout.bottomMargin: 5
+            Layout.leftMargin: 3
             radius: Style.radiusLarge
             color: Style.cardBg
             border.color: searchInput.activeFocus ? Style.accent : Style.cardBorder
@@ -255,21 +258,25 @@ FocusScope {
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.rightMargin: 3
 
             ListView {
                 id: wallListView
                 anchors.fill: parent
                 orientation: ListView.Horizontal
-                spacing: 8
+                spacing: 0
                 clip: true
+                leftMargin: 4
+                rightMargin: 4
                 currentIndex: root.selectedIndex
                 boundsBehavior: Flickable.StopAtBounds
 
                 model: wallModel
 
                 delegate: Item {
-                    width: 128
+                    width: 136
                     height: wallListView.height
+                    z: (isSelected || isHovered) ? 2 : 1
 
                     property bool isSelected: index === root.selectedIndex
                     property bool isHovered: cardMouse.containsMouse
@@ -277,6 +284,10 @@ FocusScope {
                     Item {
                         id: wallCard
                         anchors.fill: parent
+                        anchors.topMargin: 5
+                        anchors.bottomMargin: 5
+                        anchors.leftMargin: 4
+                        anchors.rightMargin: 4
 
                         scale: (root.buttonAnims && cardMouse.pressed) ? 0.92 : ((root.buttonAnims && (isSelected || isHovered)) ? 1.04 : 1.0)
                         Behavior on scale { enabled: root.buttonAnims; SpringAnimation { spring: root.highlightSpringTension; damping: root.highlightSpringDamping } }
@@ -408,7 +419,10 @@ FocusScope {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: root.selectWallpaper(model.path)
-                            onEntered: root.selectedIndex = index
+                            onEntered: {
+                                root.selectedIndex = index;
+                                wallListView.positionViewAtIndex(index, ListView.Contain);
+                            }
                         }
                     }
                 }

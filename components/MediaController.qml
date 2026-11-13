@@ -57,7 +57,7 @@ Item {
     /** Emitted when user clicks volume/device icon to open audio drawer */
     signal audioMenuRequested()
 
-    clip: true
+    clip: false
 
     /** Whether the active media player explicitly supports seeking operations */
     readonly property bool canSeek: {
@@ -519,8 +519,10 @@ Item {
     Item {
         id: leftColItem
         anchors.left: parent.left
+        anchors.leftMargin: 3
         anchors.top: parent.top
         anchors.bottom: parent.bottom
+        anchors.bottomMargin: 5
         width: 310
 
         // Squircle Album Art (78x78px) with OpacityMask & Apple Music badge
@@ -927,6 +929,7 @@ Item {
     Item {
         id: rightColItem
         anchors.right: parent.right
+        anchors.rightMargin: 3
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         width: 260

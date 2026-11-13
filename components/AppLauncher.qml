@@ -103,6 +103,9 @@ FocusScope {
         Rectangle {
             Layout.preferredWidth: 130
             Layout.fillHeight: true
+            Layout.topMargin: 5
+            Layout.bottomMargin: 5
+            Layout.leftMargin: 3
             radius: Style.radiusLarge
             color: Style.cardBg
             border.color: searchAppInput.activeFocus ? Style.accent : Style.cardBorder
@@ -204,27 +207,35 @@ FocusScope {
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.rightMargin: 3
 
             ListView {
                 id: appListView
                 anchors.fill: parent
                 orientation: ListView.Horizontal
-                spacing: 8
+                spacing: 2
                 clip: true
+                leftMargin: 4
+                rightMargin: 4
                 currentIndex: root.selectedIndex
                 boundsBehavior: Flickable.StopAtBounds
 
                 model: appModel
 
                 delegate: Item {
-                    width: 68
+                    width: 74
                     height: appListView.height
+                    z: (isSelected || isHovered) ? 2 : 1
 
                     property bool isSelected: index === root.selectedIndex
                     property bool isHovered: appM.containsMouse
 
                     Rectangle {
                         anchors.fill: parent
+                        anchors.topMargin: 5
+                        anchors.bottomMargin: 5
+                        anchors.leftMargin: 3
+                        anchors.rightMargin: 3
                         radius: Style.radiusLarge
                         color: isSelected ? Style.cardBgHover : (isHovered ? "#242426" : Style.cardBg)
                         border.color: isSelected ? Style.accent : (isHovered ? Style.cardBorder : Qt.rgba(255, 255, 255, 0.12))
@@ -293,7 +304,10 @@ FocusScope {
                                 Quickshell.execDetached(["bash", "-c", model.exec]);
                                 root.appLaunched();
                             }
-                            onEntered: root.selectedIndex = index
+                            onEntered: {
+                                root.selectedIndex = index;
+                                appListView.positionViewAtIndex(index, ListView.Contain);
+                            }
                         }
                     }
                 }

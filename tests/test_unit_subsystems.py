@@ -74,6 +74,51 @@ def test_qml_wallpaper_selector_no_60px_blank_margin():
     assert "anchors.fill: parent" in content, "Wallpaper card delegate must fill parent height"
 
 
+def test_qml_element_outline_clipping_prevention():
+    """Verify that element outlines across all tabs have margin headroom and do not clip."""
+    # 1. TopNotch.qml loader wrapper items must not clip cards
+    top_notch_content = (COMPONENTS_DIR / "TopNotch.qml").read_text(encoding="utf-8")
+    assert "clip: false" in top_notch_content, "Loader wrapper items must have clip: false to prevent clipping"
+
+    # 2. AppLauncher.qml margins and headroom
+    app_launcher_content = (COMPONENTS_DIR / "AppLauncher.qml").read_text(encoding="utf-8")
+    assert "Layout.topMargin: 5" in app_launcher_content, "App launcher search pill missing topMargin headroom"
+    assert "Layout.bottomMargin: 5" in app_launcher_content, "App launcher search pill missing bottomMargin headroom"
+    assert "anchors.topMargin: 5" in app_launcher_content, "App launcher card delegate missing topMargin headroom"
+    assert "anchors.bottomMargin: 5" in app_launcher_content, "App launcher card delegate missing bottomMargin headroom"
+    assert "anchors.leftMargin: 3" in app_launcher_content, "App launcher card delegate missing leftMargin headroom"
+    assert "anchors.rightMargin: 3" in app_launcher_content, "App launcher card delegate missing rightMargin headroom"
+    assert "leftMargin: 4" in app_launcher_content, "App launcher list view missing leftMargin for scale headroom"
+    assert "rightMargin: 4" in app_launcher_content, "App launcher list view missing rightMargin for scale headroom"
+    assert "appListView.positionViewAtIndex(index, ListView.Contain)" in app_launcher_content, "App launcher hover missing positionViewAtIndex scroll"
+
+    # 3. WallpaperSelector.qml margins and headroom
+    walls_content = (COMPONENTS_DIR / "WallpaperSelector.qml").read_text(encoding="utf-8")
+    assert "Layout.topMargin: 5" in walls_content, "Wallpaper search pill missing topMargin headroom"
+    assert "Layout.bottomMargin: 5" in walls_content, "Wallpaper search pill missing bottomMargin headroom"
+    assert "anchors.topMargin: 5" in walls_content, "Wallpaper card delegate missing topMargin headroom"
+    assert "anchors.bottomMargin: 5" in walls_content, "Wallpaper card delegate missing bottomMargin headroom"
+    assert "anchors.leftMargin: 4" in walls_content, "Wallpaper card delegate missing leftMargin headroom"
+    assert "anchors.rightMargin: 4" in walls_content, "Wallpaper card delegate missing rightMargin headroom"
+    assert "leftMargin: 4" in walls_content, "Wallpaper list view missing leftMargin for scale headroom"
+    assert "rightMargin: 4" in walls_content, "Wallpaper list view missing rightMargin for scale headroom"
+    assert "wallListView.positionViewAtIndex(index, ListView.Contain)" in walls_content, "Wallpaper selector hover missing positionViewAtIndex scroll"
+
+    # 4. HardwareStats.qml margins and headroom
+    stats_content = (COMPONENTS_DIR / "HardwareStats.qml").read_text(encoding="utf-8")
+    assert "Layout.topMargin: 5" in stats_content, "HardwareStats cards missing topMargin headroom"
+    assert "Layout.bottomMargin: 5" in stats_content, "HardwareStats cards missing bottomMargin headroom"
+    assert "anchors.leftMargin: 3" in stats_content, "HardwareStats row missing leftMargin"
+    assert "anchors.rightMargin: 3" in stats_content, "HardwareStats row missing rightMargin"
+
+    # 5. MediaController.qml margins and clipping
+    media_content = (COMPONENTS_DIR / "MediaController.qml").read_text(encoding="utf-8")
+    assert "anchors.leftMargin: 3" in media_content, "MediaController left col missing leftMargin"
+    assert "anchors.bottomMargin: 5" in media_content, "MediaController left col missing bottomMargin for badge clearance"
+    assert "anchors.rightMargin: 3" in media_content, "MediaController right col missing rightMargin"
+    assert "clip: false" in media_content, "MediaController root must have clip: false"
+
+
 # ==============================================================================
 # 2. DESKTOP APPLICATION SCANNER TESTS
 # ==============================================================================

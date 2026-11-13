@@ -51,12 +51,16 @@ Item {
     RowLayout {
         id: statsRow
         anchors.fill: parent
+        anchors.leftMargin: 3
+        anchors.rightMargin: 3
         spacing: 8
 
         // CPU Usage Card
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.topMargin: 5
+            Layout.bottomMargin: 5
             radius: 14
             color: "#1C1C1E"
             border.color: "#2C2C2E"
@@ -91,6 +95,8 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.topMargin: 5
+            Layout.bottomMargin: 5
             radius: 14
             color: "#1C1C1E"
             border.color: "#2C2C2E"
@@ -125,6 +131,8 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.topMargin: 5
+            Layout.bottomMargin: 5
             radius: 14
             color: "#1C1C1E"
             border.color: "#2C2C2E"
@@ -163,6 +171,8 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.topMargin: 5
+            Layout.bottomMargin: 5
             radius: 14
             color: "#1C1C1E"
             border.color: "#2C2C2E"

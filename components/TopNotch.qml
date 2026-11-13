@@ -1735,7 +1735,7 @@ FocusScope {
                     Item {
                         width: pageRow.pageWidth
                         height: pageViewport.height > 0 ? pageViewport.height : 100
-                        clip: true
+                        clip: false
 
                         Loader {
                             id: appsTabLoader
@@ -1761,7 +1761,7 @@ FocusScope {
                     Item {
                         width: pageRow.pageWidth
                         height: pageViewport.height > 0 ? pageViewport.height : 100
-                        clip: true
+                        clip: false
 
                         Loader {
                             id: wallsTabLoader
