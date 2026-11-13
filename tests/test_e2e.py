@@ -6,8 +6,10 @@ Exposes the 59 authentic integration test cases from scripts/core/e2e_test_suite
 for standard test discovery tools (pytest, python -m unittest).
 """
 
+import os
 import sys
 from pathlib import Path
+import pytest
 
 # Add project root and scripts directory to sys.path
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -16,6 +18,15 @@ if str(BASE_DIR) not in sys.path:
 SCRIPTS_CORE = BASE_DIR / "scripts" / "core"
 if str(SCRIPTS_CORE) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_CORE))
+
+# Guard for CI / headless testing: skip live desktop integration tests if daemon / compositor absent
+LIVE_NOTCH_SOCK = Path(os.environ.get("QUICK_SHELL_NOTCH_SOCK", "/tmp/quickshell-notch.sock"))
+HAS_LIVE_SESSION = LIVE_NOTCH_SOCK.exists() or bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"))
+
+pytestmark = pytest.mark.skipif(
+    not HAS_LIVE_SESSION,
+    reason="Requires active Hyprland desktop session and running QuickShell notch daemon"
+)
 
 from e2e_test_suite import (
     # Tier 1

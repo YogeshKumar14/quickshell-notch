@@ -37,7 +37,7 @@ COMPONENTS_DIR = BASE_DIR / "components"
 # ==============================================================================
 
 def test_qml_tab_margins_uniformity():
-    """Verify that all tabs in TopNotch.qml share identical outer margin geometry."""
+    """Verify that all tabs in TopNotch.qml share identical outer margin geometry and settings wiring."""
     top_notch_path = COMPONENTS_DIR / "TopNotch.qml"
     content = top_notch_path.read_text(encoding="utf-8")
 
@@ -46,6 +46,9 @@ def test_qml_tab_margins_uniformity():
     assert "anchors.bottomMargin: 14" in content, "pageViewport must have 14px bottomMargin"
     assert "anchors.leftMargin: 14" in content, "pageViewport must have 14px leftMargin"
     assert "anchors.rightMargin: 14" in content, "pageViewport must have 14px rightMargin"
+
+    # Assert buttonAnims is wired to tab loaders
+    assert "buttonAnims: root.buttonAnimsVal" in content, "buttonAnimsVal must be wired to tab loaders"
 
 
 def test_qml_app_launcher_no_60px_blank_margin():
@@ -77,6 +80,10 @@ def test_qml_wallpaper_selector_no_60px_blank_margin():
 
 def test_get_apps_scanner_and_filtering():
     """Verify get_apps.py accurately parses valid desktop files and filters NoDisplay."""
+    import sys
+    sys.path.insert(0, str(SCRIPTS_DIR / "desktop"))
+    import get_apps
+
     with tempfile.TemporaryDirectory() as tmpdir:
         # Create valid app
         app1_path = Path(tmpdir) / "app1.desktop"
@@ -106,33 +113,8 @@ def test_get_apps_scanner_and_filtering():
             "Name=Directory Entry\n"
         )
 
-        # Test script execution
-        test_script = (
-            "import os, sys, json\n"
-            f"sys.path.insert(0, '{SCRIPTS_DIR / 'desktop'}')\n"
-            "import get_apps\n"
-            f"get_apps.scan_apps.__code__\n"
-            f"dirs = ['{tmpdir}']\n"
-            "apps = []\n"
-            "for d in dirs:\n"
-            "    with os.scandir(d) as it:\n"
-            "        for entry in it:\n"
-            "            if not entry.name.endswith('.desktop'): continue\n"
-            "            import configparser\n"
-            "            p = configparser.ConfigParser(strict=False, interpolation=None)\n"
-            "            p.read(entry.path)\n"
-            "            if 'Desktop Entry' in p:\n"
-            "                e = p['Desktop Entry']\n"
-            "                if e.get('NoDisplay', 'false').lower() == 'true': continue\n"
-            "                if e.get('Type') != 'Application': continue\n"
-            "                clean_exec = get_apps.EXEC_CODE_RE.sub('', e.get('Exec', '')).strip()\n"
-            "                apps.append({'name': e.get('Name'), 'exec': clean_exec})\n"
-            "print(json.dumps(apps))\n"
-        )
-
-        res = subprocess.run([sys.executable, "-c", test_script], capture_output=True, text=True)
-        assert res.returncode == 0, f"Script failed with: {res.stderr}"
-        apps = json.loads(res.stdout)
+        # Run real scan_apps function directly
+        apps = get_apps.scan_apps(desktop_dirs=[tmpdir], cache_file=None)
 
         names = [a["name"] for a in apps]
         assert "Test App Alpha" in names, "Valid desktop app must be included"
@@ -143,6 +125,49 @@ def test_get_apps_scanner_and_filtering():
         alpha = next(a for a in apps if a["name"] == "Test App Alpha")
         assert "%u" not in alpha["exec"], "Field codes must be stripped from Exec command"
         assert alpha["exec"] == "test-app-alpha  --flag", f"Exec command unexpected: {alpha['exec']}"
+
+
+def test_get_apps_cache_validation_and_invalidation():
+    """Verify get_apps.py cache writes and invalidates on mtime change."""
+    import sys
+    import time
+    sys.path.insert(0, str(SCRIPTS_DIR / "desktop"))
+    import get_apps
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        cache_path = os.path.join(tmpdir, "cache.json")
+        app_file = Path(tmpdir) / "app.desktop"
+        app_file.write_text(
+            "[Desktop Entry]\n"
+            "Type=Application\n"
+            "Name=Original Name\n"
+            "Exec=orig-cmd\n"
+        )
+
+        # First scan writes cache
+        res1 = get_apps.scan_apps(desktop_dirs=[tmpdir], cache_file=cache_path)
+        assert len(res1) == 1
+        assert res1[0]["name"] == "Original Name"
+        assert os.path.isfile(cache_path)
+
+        # Second scan uses cache (verify fast load)
+        res2 = get_apps.scan_apps(desktop_dirs=[tmpdir], cache_file=cache_path)
+        assert res2[0]["name"] == "Original Name"
+
+        # Touch/modify file in-place with future mtime
+        time.sleep(0.05)
+        app_file.write_text(
+            "[Desktop Entry]\n"
+            "Type=Application\n"
+            "Name=Updated Name\n"
+            "Exec=orig-cmd\n"
+        )
+        new_mtime = time.time() + 2.0
+        os.utime(str(app_file), (new_mtime, new_mtime))
+
+        # Third scan invalidates cache and reads new name
+        res3 = get_apps.scan_apps(desktop_dirs=[tmpdir], cache_file=cache_path)
+        assert res3[0]["name"] == "Updated Name", f"Cache invalidation failed: {res3}"
 
 
 # ==============================================================================
@@ -169,6 +194,18 @@ def test_scan_wallpapers_valid_extensions_and_scandir():
         # Verify title formatting
         forest = next(w for w in wallpapers if w["filename"] == "forest_mountain.jpg")
         assert forest["name"] == "Forest Mountain", f"Name formatting error: {forest['name']}"
+
+
+def test_scan_wallpapers_empty_directory_handling():
+    """Verify scan_wallpapers.py handles empty or non-existent directories gracefully."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        empty_dir = Path(tmpdir) / "empty_walls"
+        empty_dir.mkdir()
+
+        script_path = SCRIPTS_DIR / "desktop" / "scan_wallpapers.py"
+        res = subprocess.run([sys.executable, str(script_path), str(empty_dir)], capture_output=True, text=True, check=True)
+        wallpapers = json.loads(res.stdout)
+        assert wallpapers == [], f"Expected empty list for empty directory, got: {wallpapers}"
 
 
 # ==============================================================================

@@ -1746,6 +1746,7 @@ FocusScope {
                                 highlightSpringTension: root.highlightSpringTensionVal
                                 highlightSpringDamping: root.highlightSpringDampingVal
                                 gridAnimDuration: root.gridAnimDurationVal
+                                buttonAnims: root.buttonAnimsVal
                                 onAppLaunched: {
                                     root.isExpanded = false;
                                 }
@@ -1773,6 +1774,7 @@ FocusScope {
                                 highlightSpringTension: root.highlightSpringTensionVal
                                 highlightSpringDamping: root.highlightSpringDampingVal
                                 gridAnimDuration: root.gridAnimDurationVal
+                                buttonAnims: root.buttonAnimsVal
                                 onWallpaperSelected: function(path) {
                                     root.handleWallpaperSelected(path);
                                 }

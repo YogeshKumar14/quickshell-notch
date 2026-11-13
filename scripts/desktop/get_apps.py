@@ -29,20 +29,21 @@ PRUNED_ICON_DIRS = frozenset((
     "cursors", "locales", "doc", "docs", "intl", "stock", "emoticons", "categories"
 ))
 
-def scan_apps():
-    desktop_dirs = [
-        "/usr/share/applications",
-        "/usr/local/share/applications",
-        os.path.expanduser("~/.local/share/applications"),
-        "/var/lib/flatpak/exports/share/applications",
-        os.path.expanduser("~/.local/share/flatpak/exports/share/applications")
-    ]
+def scan_apps(desktop_dirs=None, cache_file=CACHE_FILE):
+    if desktop_dirs is None:
+        desktop_dirs = [
+            "/usr/share/applications",
+            "/usr/local/share/applications",
+            os.path.expanduser("~/.local/share/applications"),
+            "/var/lib/flatpak/exports/share/applications",
+            os.path.expanduser("~/.local/share/flatpak/exports/share/applications")
+        ]
 
     # Fast cache validation: cache is fresh only if newer than every .desktop file
     # Uses os.scandir to avoid separate lstat syscalls per file
-    if os.path.isfile(CACHE_FILE):
+    if cache_file and os.path.isfile(cache_file):
         try:
-            cache_mtime = os.path.getmtime(CACHE_FILE)
+            cache_mtime = os.path.getmtime(cache_file)
             needs_rebuild = False
             for d in desktop_dirs:
                 if not os.path.isdir(d):
@@ -62,7 +63,7 @@ def scan_apps():
                 if needs_rebuild:
                     break
             if not needs_rebuild:
-                with open(CACHE_FILE, "r", encoding="utf-8") as fp:
+                with open(cache_file, "r", encoding="utf-8") as fp:
                     return json.load(fp)
         except Exception:
             pass
@@ -124,14 +125,6 @@ def scan_apps():
     generic_fallback = icon_map.get("application-x-executable", (icon_map.get("applications-other", ("", 0))[0], 0))[0]
 
     # 2. Desktop Entries Locations (including Flatpak)
-    desktop_dirs = [
-        "/usr/share/applications",
-        "/usr/local/share/applications",
-        os.path.expanduser("~/.local/share/applications"),
-        "/var/lib/flatpak/exports/share/applications",
-        os.path.expanduser("~/.local/share/flatpak/exports/share/applications")
-    ]
-
     apps = []
     seen = set()
 
@@ -194,8 +187,12 @@ def scan_apps():
     apps.sort(key=lambda x: x["name"].lower())
     
     # Save cache file
-    os.makedirs(CACHE_DIR, exist_ok=True)
-    atomic_write(CACHE_FILE, json.dumps(apps))
+    if cache_file:
+        try:
+            os.makedirs(os.path.dirname(cache_file), exist_ok=True)
+            atomic_write(cache_file, json.dumps(apps))
+        except Exception:
+            pass
 
     return apps
 
