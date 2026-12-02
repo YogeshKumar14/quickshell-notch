@@ -129,30 +129,38 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 14
-        spacing: 8
+        anchors.margins: Style.drawerMargin
+        spacing: Style.drawerSpacing
 
-        // Header
+        // Unified Header
         RowLayout {
             Layout.fillWidth: true
+            Layout.preferredHeight: 26
             spacing: 8
 
-            Text {
-                text: "Notifications"
-                font.family: Style.fontFamily
-                font.pixelSize: Style.fontSizeLarge
-                font.weight: Font.Bold
-                color: Style.textPrimary
+            M3Icon {
+                name: "notifications"
+                size: 16
+                color: Style.accent
             }
 
-            Item { Layout.fillWidth: true }
+            Text {
+                text: "Notifications" + (root.notifCount > 0 ? " (" + root.notifCount + ")" : "")
+                font.family: Style.fontFamily
+                font.pixelSize: Style.fontSizeLarge
+                font.weight: Style.fontWeightBold
+                color: Style.textPrimary
+                Layout.fillWidth: true
+            }
 
             // Clear All Button
             Rectangle {
-                width: clearAllText.width + 16
+                implicitWidth: clearAllText.implicitWidth + 14
                 height: 24
                 radius: 12
-                color: clearAllM.containsMouse ? Style.cardBgHover : "transparent"
+                color: clearAllM.containsMouse ? Style.cardBgHover : Style.cardBg
+                border.color: Style.cardBorder
+                border.width: 1
                 visible: root.notifCount > 0
 
                 Text {
@@ -160,8 +168,8 @@ Item {
                     anchors.centerIn: parent
                     text: "Clear All"
                     font.family: Style.fontFamily
-                    font.pixelSize: Style.fontSizeSmall
-                    font.weight: Font.Bold
+                    font.pixelSize: Style.fontSizeCaption
+                    font.weight: Style.fontWeightBold
                     color: Style.accent
                 }
 
@@ -171,6 +179,23 @@ Item {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.clearAll()
+                }
+            }
+
+            Rectangle {
+                width: 24; height: 24; radius: 12
+                color: notifCloseM.containsMouse ? Style.cardBgHover : Style.cardBg
+                border.color: Style.cardBorder
+                border.width: 1
+                M3Icon {
+                    anchors.centerIn: parent
+                    name: "close"
+                    size: 13
+                    color: Style.textLight
+                }
+                MouseArea {
+                    id: notifCloseM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                    onClicked: root.closeRequested()
                 }
             }
         }
@@ -265,9 +290,9 @@ Item {
                     width: parent.width
                     height: parent.height
                     opacity: 1.0 - Math.min(0.8, Math.abs(delegateWrapper.dragOffset) / 160)
-                    radius: Style.radiusSmall
+                    radius: Style.radiusTile
                     color: notifItemM.containsMouse ? Style.itemBgHover : Style.itemBg
-                    border.color: delegateWrapper.isExpanded ? Style.accent : Style.itemBorder
+                    border.color: delegateWrapper.isExpanded ? Style.accent : Style.cardBorder
                     border.width: 1
 
                     Behavior on color { ColorAnimation { duration: Style.animFast; easing.type: Easing.OutQuad } }
@@ -322,7 +347,7 @@ Item {
                             Text {
                                 text: model.body || ""
                                 font.family: Style.fontFamily
-                                font.pixelSize: 9
+                                font.pixelSize: Style.fontSizeCaption
                                 color: Style.textSecondary
                                 Layout.fillWidth: true
                                 wrapMode: delegateWrapper.isExpanded ? Text.WordWrap : Text.NoWrap
@@ -334,7 +359,7 @@ Item {
                             Text {
                                 text: model.appName || ""
                                 font.family: Style.fontFamily
-                                font.pixelSize: 8
+                                font.pixelSize: Style.fontSizeTiny
                                 color: Style.textMuted
                                 Layout.fillWidth: true
                                 elide: Text.ElideRight
@@ -344,8 +369,8 @@ Item {
 
                         Text {
                             text: model.timestamp || ""
-                            font.family: Style.fontFamily
-                            font.pixelSize: 8
+                            font.family: Style.fontFamilyMono
+                            font.pixelSize: Style.fontSizeTiny
                             color: Style.textMuted
                             Layout.alignment: Qt.AlignTop
                         }

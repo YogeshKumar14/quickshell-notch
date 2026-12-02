@@ -1,0 +1,52 @@
+name: CI Validation & Test Suite
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  validate:
+    name: Codebase Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Linting & Validation Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qml6-tools || true
+          python3 -m pip install --upgrade pip pytest Pillow
+
+      - name: Run Codebase Validation Pipeline
+        run: |
+          bash scripts/core/validate_codebase.sh
+
+  test:
+    name: Subsystem & E2E Integration Tests
+    runs-on: ubuntu-latest
+    needs: validate
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Test Dependencies
+        run: |
+          python3 -m pip install --upgrade pip pytest Pillow
+
+      - name: Run Pytest Suite
+        run: |
+          pytest tests/ -v

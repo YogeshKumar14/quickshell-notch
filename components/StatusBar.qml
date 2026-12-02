@@ -85,7 +85,7 @@ Item {
         id: cameraIndicator
         anchors.centerIn: parent
         width: 4; height: 4; radius: 2
-        color: "#22C55E"
+        color: Style.success
         visible: root.isExpanded && root.cameraActive
         opacity: visible ? 0.95 : 0.0
         z: 10
@@ -132,7 +132,7 @@ Item {
                         anchors.centerIn: parent
                         name: modelData
                         size: 13
-                        color: isSelected ? "#FFFFFF" : (isHovered ? "#E5E5EA" : "#7C7C80")
+                        color: isSelected ? Style.textPrimary : (isHovered ? Style.textBright : Style.textSecondary)
                         Behavior on color { ColorAnimation { duration: root.buttonSpeed; easing.type: Easing.OutQuad } }
                     }
 
@@ -164,7 +164,7 @@ Item {
                     anchors.centerIn: parent
                     name: root.wifiPower ? "wifi" : "wifi_off"
                     size: 13
-                    color: root.isWifiMenuOpen ? Style.accent : (wifiM.containsMouse ? "#FFFFFF" : (root.wifiPower ? "#AEAEB2" : "#636366"))
+                    color: root.isWifiMenuOpen ? Style.accent : (wifiM.containsMouse ? Style.textPrimary : (root.wifiPower ? Style.textLight : Style.textMuted))
                     Behavior on color { ColorAnimation { duration: root.buttonSpeed; easing.type: Easing.OutQuad } }
                 }
 
@@ -187,7 +187,7 @@ Item {
                     anchors.centerIn: parent
                     name: root.btPower ? "bluetooth" : "bluetooth_disabled"
                     size: 13
-                    color: root.isBluetoothMenuOpen ? Style.accent : (btM.containsMouse ? "#FFFFFF" : (root.btPower ? "#AEAEB2" : "#636366"))
+                    color: root.isBluetoothMenuOpen ? Style.accent : (btM.containsMouse ? Style.textPrimary : (root.btPower ? Style.textLight : Style.textMuted))
                     Behavior on color { ColorAnimation { duration: root.buttonSpeed; easing.type: Easing.OutQuad } }
                 }
 
@@ -210,7 +210,7 @@ Item {
                     anchors.centerIn: parent
                     name: "notifications"
                     size: 13
-                    color: root.isNotifMenuOpen ? Style.accent : (notifM.containsMouse ? "#FFFFFF" : (root.notifCount > 0 ? Style.accent : "#AEAEB2"))
+                    color: root.isNotifMenuOpen ? Style.accent : (notifM.containsMouse ? Style.textPrimary : (root.notifCount > 0 ? Style.accent : Style.textLight))
                     Behavior on color { ColorAnimation { duration: root.buttonSpeed; easing.type: Easing.OutQuad } }
                 }
 
@@ -255,7 +255,7 @@ Item {
                     anchors.centerIn: parent
                     name: "power"
                     size: 13
-                    color: root.isPowerMenuOpen ? Style.danger : (powerM.containsMouse ? Style.danger : "#AEAEB2")
+                    color: root.isPowerMenuOpen ? Style.danger : (powerM.containsMouse ? Style.danger : Style.textLight)
                     Behavior on color { ColorAnimation { duration: root.buttonSpeed; easing.type: Easing.OutQuad } }
                 }
 
@@ -281,7 +281,7 @@ Item {
                     anchors.centerIn: parent
                     name: "settings"
                     size: 13
-                    color: gearM.containsMouse ? "#FFFFFF" : "#AEAEB2"
+                    color: gearM.containsMouse ? Style.textPrimary : Style.textLight
                     Behavior on color { ColorAnimation { duration: root.buttonSpeed; easing.type: Easing.OutQuad } }
                 }
 
@@ -351,7 +351,7 @@ Item {
                         M3Icon {
                             name: "bolt"
                             size: 8
-                            color: "#FFE81F"
+                            color: Style.batteryBolt
                             visible: root.batteryStatus === "Charging"
                             anchors.centerIn: parent
                             z: 5

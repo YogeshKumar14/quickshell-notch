@@ -44,21 +44,28 @@ def get_audio_status():
     except Exception:
         pass
 
-    # 3. Parse wpctl status for Sinks and Sources
+    # 3. Parse wpctl status for Audio Sinks and Sources only (ignore Video / Settings sections)
     try:
         res = subprocess.run(["wpctl", "status"], capture_output=True, text=True, timeout=2)
         if res.returncode == 0:
             lines = res.stdout.splitlines()
+            in_audio_block = False
             current_section = None
             for line in lines:
                 clean_line = line.strip()
+                if clean_line in ("Audio", "Video", "Settings", "Clients") or clean_line.startswith("PipeWire "):
+                    in_audio_block = (clean_line == "Audio")
+                    current_section = None
+                    continue
+                if not in_audio_block:
+                    continue
                 if "Sinks:" in clean_line:
                     current_section = "sinks"
                     continue
                 elif "Sources:" in clean_line:
                     current_section = "sources"
                     continue
-                elif "Filters:" in clean_line or "Streams:" in clean_line or "Video" in clean_line or "Settings" in clean_line:
+                elif "Filters:" in clean_line or "Streams:" in clean_line or "Devices:" in clean_line:
                     current_section = None
                     continue
 

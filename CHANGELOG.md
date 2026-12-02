@@ -4,6 +4,33 @@ All notable changes to QuickShell Top Notch are documented here.
 
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.7.0] - 2026-12-02
+
+### Added
+- **Non-Blocking Wi-Fi & BlueZ Bluetooth Subsystems**:
+  - Added fast `status`, cached `list` (`--rescan no`), and background `rescan` (`--rescan yes`) modes to `scripts/network/manage_wifi.py`, with strongest-BSSID deduplication per SSID, signal sorting, `disconnect`/`forget` actions, stale NetworkManager profile replacement, and inline `needs_auth` re-prompting in `components/WifiMenu.qml`.
+  - Upgraded `scripts/network/manage_bluetooth.py` to query BlueZ over D-Bus (`ObjectManager.GetManagedObjects()`) for battery percentage, device icons, and RSSI alongside fast sysfs `/sys/class/rfkill` block detection (`bluetoothctl` fallback), and added active `scan`, `pair`, `connect`/`disconnect`, `remove`, per-MAC busy spinners, and device-type badges in `components/BluetoothMenu.qml`.
+  - Wired `FocusScope` keyboard navigation and `Escape` handling across connectivity and audio drawers, plus the direct `power` IPC command in `bin/quickshell-notch` and `shell.qml`.
+- **Shared Theme & Icon Libraries**: Extended `theme/Style.qml` with semantic surface/border/drawer tokens (`drawerMargin`, `drawerSpacing`, `drawerItemHeight`, `radiusTile`, `surfaceSubtle`, `surfaceElevated`, `surfaceTrack`, `borderStrong`, `overlayHover`) and extracted `.pragma library` `theme/Icons.js` lookup mappings out of `components/M3Icon.qml`.
+- **GitHub Actions CI & Expanded Pytest Suite**: Added `.github/workflows/ci.yml` and consolidated 97 tests across `tests/test_unit_subsystems.py` (25 tests), `tests/test_mpris_seek.py` (13 D-Bus mock tests), and `tests/test_e2e.py` (59 live integration tests).
+
+### Changed
+- **QML Boilerplate Consolidation & Memory Lifecycle**:
+  - Refactored `components/SettingsWindow.qml` (1,970 -> 714 lines) into reusable `SettingsCard`, `SliderRow`, `SwitchRow`, and `OptionPillsRow` components with visible scrollbar styling; factored `AudioColumnCard` in `components/AudioMenu.qml`, `StatSparkCard` in `components/HardwareStats.qml`, and `InvertedEarCanvas` in `components/TopNotch.qml`.
+  - Unloaded lazy `SettingsWindow` instance (`settingsLoader.active = false` via `settingsUnloadTimer` on close), gated `FontLoader` on systems lacking local SF Pro fonts, removed duplicate media position polling, and gated `calendarTimer` to active Media tab visibility.
+- **Backend & Validation Speedups**:
+  - Added mtime-validated JSON directory indexing and lazy Pillow/executor imports in `scripts/desktop/scan_wallpapers.py`, fast `socat` IPC + `exec python3 -S` dispatch in `bin/quickshell-notch`, non-blocking `select.select` raw-fd I/O in `scripts/notch/stream_audio_visualizer.py`, and batched `qmllint`/`py_compile` checks across `validate_codebase.sh`.
+- **Unified Tab Margins & Drawer Consistency**: Standardized `pageViewport` vertical margins (`topMargin: 31`, `bottomMargin: 11`) and 16px `StatusBar` horizontal padding, aligned `PowerMenu`, `AudioMenu`, `WifiMenu`, `BluetoothMenu`, and `NotificationHistory` headers/close buttons, and formatted notification timestamps cleanly via `Qt.formatTime`.
+
+### Fixed
+- **Audio Input Leak**: Tracked `[Audio]` vs `[Video]` blocks in `scripts/desktop/manage_audio.py` so V4L2 camera streams (`Integrated Camera`) no longer appear in audio input sources.
+- **Brightness OSD Icon & Battery Clamping**: Mapped `"brightness_high"` to `"light_mode"` in `theme/Icons.js` and clamped `get_device_levels.py` brightness/battery percentages to `[0, 100]`.
+- **PowerMenu Keyboard Parity**: Synchronized `Keys.onPressed` indexing (`% 4`) in `TopNotch.qml` with the 4 visual `PowerMenu` actions (`Shutdown`, `Reboot`, `Sleep`, `Logout`).
+- **Tab Card Clipping & Settings Bindings**: Preserved scroll headroom across `AppLauncher`, `WallpaperSelector`, `MediaController`, and `HardwareStats`, fixed `active_border`/`inactive_border` lookup and `notchExpandedHeight` in `SettingsWindow.qml`, and marked `"Custom"` shadow preset pills read-only.
+
+### Removed
+- Deduplicated 92 byte-identical SVG assets in `assets/icons/` (182 -> 90 unique files) alongside obsolete `components/MacIcon.qml`, `scripts/core/download_m3_icons.sh`, `scripts/core/test_all_features.py`, `scripts/core/test_mpris_seek.py`, `BENCHMARKS_BASELINE.md`, `TEST_INFRA.md`, `TEST_READY.md`, and redundant legacy M1 test/tracking artifacts.
+
 ## [2.6.1] - 2026-10-11
 
 ### Added

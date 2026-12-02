@@ -48,138 +48,110 @@ Item {
         return (bytes / (1024 * 1024)).toFixed(1) + "M/s";
     }
 
+    component StatSparkCard: Rectangle {
+        id: cardRoot
+        property string iconName: "memory"
+        property string titleText: ""
+        property string valueText: ""
+        property color cardAccent: Style.accent
+        property var histData: []
+        property int valNum: 0
+        property bool useThresholds: false
+
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        Layout.topMargin: 5
+        Layout.bottomMargin: 5
+        radius: Style.radiusLarge
+        color: Style.cardBg
+        border.color: Style.cardBorder
+        border.width: 1
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 8
+            spacing: 3
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                M3Icon { name: cardRoot.iconName; color: cardRoot.cardAccent; size: 13 }
+                Text { text: cardRoot.titleText; font.family: Style.fontFamily; font.pixelSize: 10; font.weight: Style.fontWeightBold; color: Style.textPrimary }
+                Item { Layout.fillWidth: true }
+                Text { text: cardRoot.valueText; font.family: Style.fontFamilyMono; font.pixelSize: 11; font.weight: Style.fontWeightBold; color: cardRoot.cardAccent }
+            }
+
+            SparklineCanvas {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                active: root.isActiveTab
+                hist: cardRoot.histData
+                currentVal: cardRoot.valNum
+                thresholdColors: cardRoot.useThresholds
+            }
+        }
+    }
+
     RowLayout {
         id: statsRow
         anchors.fill: parent
+        anchors.leftMargin: 3
+        anchors.rightMargin: 3
         spacing: 8
 
-        // CPU Usage Card
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            radius: 14
-            color: "#1C1C1E"
-            border.color: "#2C2C2E"
-            border.width: 1
-
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: 6
-                spacing: 2
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 4
-                    M3Icon { name: "memory"; color: Style.accent; size: 13 }
-                    Text { text: "CPU"; font.family: Style.fontFamily; font.pixelSize: 10; font.weight: Font.Bold; color: "#FFFFFF" }
-                    Item { Layout.fillWidth: true }
-                    Text { text: root.cpuUsage + "%"; font.family: Style.fontFamily; font.pixelSize: 11; font.weight: Font.Black; color: Style.accent }
-                }
-
-                SparklineCanvas {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    active: root.isActiveTab
-                    hist: root.cpuHistory
-                    currentVal: root.cpuUsage
-                    thresholdColors: true
-                }
-            }
+        StatSparkCard {
+            iconName: "memory"
+            titleText: "CPU"
+            valueText: root.cpuUsage + "%"
+            cardAccent: Style.accent
+            histData: root.cpuHistory
+            valNum: root.cpuUsage
+            useThresholds: true
         }
 
-        // RAM Usage Card
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            radius: 14
-            color: "#1C1C1E"
-            border.color: "#2C2C2E"
-            border.width: 1
-
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: 6
-                spacing: 2
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 4
-                    M3Icon { name: "memory"; color: "#BF5AF2"; size: 13 }
-                    Text { text: "RAM"; font.family: Style.fontFamily; font.pixelSize: 10; font.weight: Font.Bold; color: "#FFFFFF" }
-                    Item { Layout.fillWidth: true }
-                    Text { text: root.ramUsage + "%"; font.family: Style.fontFamily; font.pixelSize: 11; font.weight: Font.Black; color: "#BF5AF2" }
-                }
-
-                SparklineCanvas {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    active: root.isActiveTab
-                    hist: root.ramHistory
-                    currentVal: root.ramUsage
-                    thresholdColors: true
-                }
-            }
+        StatSparkCard {
+            iconName: "memory"
+            titleText: "RAM"
+            valueText: root.ramUsage + "%"
+            cardAccent: Style.purple
+            histData: root.ramHistory
+            valNum: root.ramUsage
+            useThresholds: true
         }
 
-        // Network Usage Card
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            radius: 14
-            color: "#1C1C1E"
-            border.color: "#2C2C2E"
-            border.width: 1
-
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: 6
-                spacing: 2
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 4
-                    M3Icon { name: "wifi"; color: "#30D158"; size: 13 }
-                    Text { text: "NET"; font.family: Style.fontFamily; font.pixelSize: 10; font.weight: Font.Bold; color: "#FFFFFF" }
-                    Item { Layout.fillWidth: true }
-                    Text { 
-                        text: "⇣" + root.formatBytes(root.netRxSpeed)
-                        font.family: Style.fontFamily
-                        font.pixelSize: 9
-                        font.weight: Font.Bold
-                        color: "#30D158"
-                    }
-                }
-
-                SparklineCanvas {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    active: root.isActiveTab
-                    hist: root.netHistory
-                }
-            }
+        StatSparkCard {
+            iconName: "wifi"
+            titleText: "NET"
+            valueText: "⇣" + root.formatBytes(root.netRxSpeed)
+            cardAccent: Style.success
+            histData: root.netHistory
+            valNum: 0
+            useThresholds: false
         }
 
         // Disk Storage Radial Gauge
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            radius: 14
-            color: "#1C1C1E"
-            border.color: "#2C2C2E"
+            Layout.topMargin: 5
+            Layout.bottomMargin: 5
+            radius: Style.radiusLarge
+            color: Style.cardBg
+            border.color: Style.cardBorder
             border.width: 1
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 6
-                spacing: 2
+                anchors.margins: 8
+                spacing: 3
 
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 4
-                    M3Icon { name: "hard_drive"; color: "#FF9F0A"; size: 13 }
-                    Text { text: "DISK"; font.family: Style.fontFamily; font.pixelSize: 10; font.weight: Font.Bold; color: "#FFFFFF" }
+                    M3Icon { name: "hard_drive"; color: Style.warning; size: 13 }
+                    Text { text: "DISK"; font.family: Style.fontFamily; font.pixelSize: 10; font.weight: Style.fontWeightBold; color: Style.textPrimary }
                     Item { Layout.fillWidth: true }
-                    Text { text: root.diskUsage + "%"; font.family: Style.fontFamily; font.pixelSize: 11; font.weight: Font.Black; color: "#FF9F0A" }
+                    Text { text: root.diskUsage + "%"; font.family: Style.fontFamilyMono; font.pixelSize: 11; font.weight: Style.fontWeightBold; color: Style.warning }
                 }
 
                 Item {
@@ -204,14 +176,14 @@ Item {
                             ctx.beginPath();
                             ctx.arc(cx, cy, r, 0, 2 * Math.PI);
                             ctx.lineWidth = 4;
-                            ctx.strokeStyle = "#2C2C2E";
+                            ctx.strokeStyle = Style.cardBorder;
                             ctx.stroke();
 
                             // Accent progress
                             ctx.beginPath();
                             var endAngle = (root.diskUsage / 100.0) * 2 * Math.PI;
                             ctx.arc(cx, cy, r, -Math.PI/2, -Math.PI/2 + endAngle);
-                            ctx.strokeStyle = "#FF9F0A";
+                            ctx.strokeStyle = Style.warning;
                             ctx.lineWidth = 4;
                             ctx.lineCap = "round";
                             ctx.stroke();

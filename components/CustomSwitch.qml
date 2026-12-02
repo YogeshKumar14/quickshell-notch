@@ -26,7 +26,7 @@ Item {
         id: track
         anchors.fill: parent
         radius: 12
-        color: root.checked ? Style.accent : "#39393D"
+        color: root.checked ? Style.accent : Style.surfaceTrack
 
         Behavior on color {
             ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad }
@@ -39,7 +39,7 @@ Item {
         width: 20
         height: 20
         radius: 10
-        color: "#FFFFFF"
+        color: Style.textPrimary
         anchors.verticalCenter: parent.verticalCenter
         x: root.checked ? root.width - width - 2 : 2
 

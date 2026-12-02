@@ -63,7 +63,7 @@ def get_brightness():
             with open(os.path.join(dev, "max_brightness"), "r") as fp:
                 mx = float(fp.read().strip())
             if mx > 0:
-                return int(round((cur / mx) * 100))
+                return max(0, min(100, int(round((cur / mx) * 100))))
         except Exception:
             pass
     try:
@@ -71,7 +71,7 @@ def get_brightness():
         for line in out.splitlines():
             parts = line.split(",")
             if len(parts) >= 4:
-                return int(parts[3].rstrip("%"))
+                return max(0, min(100, int(parts[3].rstrip("%"))))
     except Exception:
         pass
     return None
@@ -90,7 +90,7 @@ def get_battery():
     for dev in candidates:
         try:
             with open(os.path.join(dev, "capacity"), "r") as fp:
-                capacity = int(fp.read().strip())
+                capacity = max(0, min(100, int(fp.read().strip())))
             with open(os.path.join(dev, "status"), "r") as fp:
                 status = fp.read().strip()
             return capacity, status

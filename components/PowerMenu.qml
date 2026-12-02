@@ -2,11 +2,7 @@
  * PowerMenu.qml — System Power Actions & Confirmation Overlay for QuickShell Notch
  *
  * Renders system session controls:
- *   - Lock Session (hyprlock / swaylock)
- *   - Logout / Exit Hyprland
- *   - Suspend / Sleep
- *   - Reboot System
- *   - Shutdown Power
+ *   - Shutdown, Reboot, Sleep, Logout
  *   - 5-second animated countdown confirmation dialog
  */
 
@@ -102,16 +98,45 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 16
-        spacing: 12
+        anchors.margins: Style.drawerMargin
+        spacing: Style.drawerSpacing
 
-        Text {
-            Layout.alignment: Qt.AlignHCenter
-            text: root.isConfirming ? "Confirm Action" : "Power Options"
-            font.family: Style.fontFamily
-            font.pixelSize: Style.fontSizeLarge
-            font.weight: Font.Bold
-            color: Style.textPrimary
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 26
+            spacing: 8
+
+            M3Icon {
+                name: "power"
+                size: 16
+                color: Style.danger
+            }
+
+            Text {
+                text: root.isConfirming ? "Confirm Action" : "Power Options"
+                font.family: Style.fontFamily
+                font.pixelSize: Style.fontSizeLarge
+                font.weight: Style.fontWeightBold
+                color: Style.textPrimary
+                Layout.fillWidth: true
+            }
+
+            Rectangle {
+                width: 24; height: 24; radius: 12
+                color: powerCloseM.containsMouse ? Style.cardBgHover : Style.cardBg
+                border.color: Style.cardBorder
+                border.width: 1
+                M3Icon {
+                    anchors.centerIn: parent
+                    name: "close"
+                    size: 13
+                    color: Style.textLight
+                }
+                MouseArea {
+                    id: powerCloseM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                    onClicked: root.closeRequested()
+                }
+            }
         }
 
         Item {

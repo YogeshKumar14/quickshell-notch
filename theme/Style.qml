@@ -27,6 +27,10 @@ QtObject {
     // === Typography Colors (Apple HIG Labels) ===
     /** Primary readable white text */
     readonly property color textPrimary: "#FFFFFF"
+    /** Bright off-white label color */
+    readonly property color textBright: "#E5E5EA"
+    /** Light muted chrome icon/label color */
+    readonly property color textLight: "#AEAEB2"
     /** Secondary dimmed text for subtitles (macOS Secondary Label) */
     readonly property color textSecondary: "#8E8E93"
     /** Muted text for captions and placeholders (macOS Tertiary Label) */
@@ -36,13 +40,18 @@ QtObject {
 
     // === Surface & Item Colors ===
     readonly property color surfaceDark: "#000000"
+    readonly property color surfaceSubtle: "#141416"
     readonly property color surfaceHover: "#1C1C1E"
+    readonly property color surfaceElevated: "#242426"
+    readonly property color surfaceTrack: "#3A3A3C"
     readonly property color surfaceBorderSubtle: "#2C2C2E"
+    readonly property color borderStrong: "#5A5A5E"
     readonly property color surfaceWindow: "#161618"
     readonly property color divider: "#2C2C2E"
     readonly property color inputBorder: "#3A3A3C"
     readonly property color controlBorder: "#3A3A3C"
     readonly property color overlayLight: "#1AFFFFFF"
+    readonly property color overlayHover: "#2EFFFFFF"
 
     // === List Item & Card Delegate Backgrounds ===
     readonly property color itemBg: "#161618"
@@ -55,6 +64,7 @@ QtObject {
     readonly property color systemBlue: "#0A84FF"
     readonly property color appleBlue: "#0A84FF"
     readonly property color warningYellow: "#FFD60A"
+    readonly property color batteryBolt: "#FFE81F"
     readonly property color success: "#30D158"
     readonly property color iosGreen: "#30D158"
     readonly property color warning: "#FF9F0A"
@@ -103,10 +113,14 @@ QtObject {
     readonly property int notchWidthExpanded: 600
     readonly property int notchHeightExpanded: 136
 
-    // === Corner Radii (px) ===
+    // === Corner Radii & Unified Drawer Spacing (px) ===
     readonly property int radiusSmall: 6
+    readonly property int radiusTile: 8
     readonly property int radiusMedium: 10
     readonly property int radiusLarge: 14
+    readonly property int drawerMargin: 14
+    readonly property int drawerSpacing: 8
+    readonly property int drawerItemHeight: 36
     /** Dynamic notch bottom corner radius synchronized with notch_settings.json */
     property int bottomRadius: 22
 
