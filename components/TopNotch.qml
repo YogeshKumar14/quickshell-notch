@@ -178,10 +178,21 @@ FocusScope {
     property int currentPage: 0
     property int totalPages: 4
 
+    /** Collapse drawer flags optionally keeping one open */
+    function closeAllDrawers(keep) {
+        if (keep !== "notif") root.isNotifMenuOpen = false;
+        if (keep !== "power") root.isPowerMenuOpen = false;
+        if (keep !== "wifi") root.isWifiMenuOpen = false;
+        if (keep !== "bt") root.isBluetoothMenuOpen = false;
+        if (keep !== "audio") root.isAudioMenuOpen = false;
+        if (keep !== "wifi") root.isWifiPasswordPromptOpen = false;
+        if (keep !== "power") root.isPowerConfirming = false;
+    }
+
     /** Switch active tab by index */
     function toggleTab(page) {
         dismissOsd();
-        if (root.isExpanded && root.currentPage === page && !root.isNotifMenuOpen && !root.isPowerMenuOpen && !root.isWifiMenuOpen && !root.isBluetoothMenuOpen && !root.isAudioMenuOpen) {
+        if (root.isExpanded && root.currentPage === page && !root.isAnyDrawerOpen) {
             if (page === 0 && root.isPlaying) {
                 return;
             }
@@ -190,11 +201,7 @@ FocusScope {
         }
         root.currentPage = page;
         root.isExpanded = true;
-        root.isNotifMenuOpen = false;
-        root.isPowerMenuOpen = false;
-        root.isWifiMenuOpen = false;
-        root.isBluetoothMenuOpen = false;
-        root.isAudioMenuOpen = false;
+        closeAllDrawers("");
         root.focusActiveTabSearch();
     }
 
@@ -203,11 +210,7 @@ FocusScope {
         dismissOsd();
         root.currentPage = page;
         root.isExpanded = true;
-        root.isNotifMenuOpen = false;
-        root.isPowerMenuOpen = false;
-        root.isWifiMenuOpen = false;
-        root.isBluetoothMenuOpen = false;
-        root.isAudioMenuOpen = false;
+        closeAllDrawers("");
         root.focusActiveTabSearch();
     }
 
@@ -219,10 +222,7 @@ FocusScope {
         dismissOsd();
         root.isAudioMenuOpen = !root.isAudioMenuOpen;
         if (root.isAudioMenuOpen) {
-            root.isWifiMenuOpen = false;
-            root.isBluetoothMenuOpen = false;
-            root.isPowerMenuOpen = false;
-            root.isNotifMenuOpen = false;
+            closeAllDrawers("audio");
             root.isExpanded = true;
         }
     }
@@ -233,12 +233,7 @@ FocusScope {
         root.notifMenuAutoOpened = false;
         root.isNotifMenuOpen = !root.isNotifMenuOpen;
         if (root.isNotifMenuOpen) {
-            root.isWifiMenuOpen = false;
-            root.isBluetoothMenuOpen = false;
-            root.isPowerMenuOpen = false;
-            root.isAudioMenuOpen = false;
-            root.isWifiPasswordPromptOpen = false;
-            root.isPowerConfirming = false;
+            closeAllDrawers("notif");
         }
     }
 
@@ -247,10 +242,7 @@ FocusScope {
         dismissOsd();
         root.isWifiMenuOpen = !root.isWifiMenuOpen;
         if (root.isWifiMenuOpen) {
-            root.isBluetoothMenuOpen = false;
-            root.isPowerMenuOpen = false;
-            root.isNotifMenuOpen = false;
-            root.isAudioMenuOpen = false;
+            closeAllDrawers("wifi");
             root.isExpanded = true;
         }
     }
@@ -260,10 +252,18 @@ FocusScope {
         dismissOsd();
         root.isBluetoothMenuOpen = !root.isBluetoothMenuOpen;
         if (root.isBluetoothMenuOpen) {
-            root.isWifiMenuOpen = false;
-            root.isPowerMenuOpen = false;
-            root.isNotifMenuOpen = false;
-            root.isAudioMenuOpen = false;
+            closeAllDrawers("bt");
+            root.isExpanded = true;
+        }
+    }
+
+    /** Dispatches Power confirmation drawer toggle */
+    function togglePowerMenu() {
+        dismissOsd();
+        root.isPowerMenuOpen = !root.isPowerMenuOpen;
+        if (root.isPowerMenuOpen) {
+            closeAllDrawers("power");
+            root.powerSelectedIndex = 0;
             root.isExpanded = true;
         }
     }
@@ -323,7 +323,6 @@ FocusScope {
     property string wsAnimType: "stretch"
     property bool buttonAnimsVal: true
     property int buttonSpeedVal: 180
-    property int appColumnsVal: 4
 
     property string highlightAnimTypeVal: "spring"
     property real highlightSpringTensionVal: 5.5
@@ -547,11 +546,11 @@ FocusScope {
     property int notifStackEmptyHeight: notifHistoryComp ? notifHistoryComp.notifStackEmptyHeight : 140
     property int notifStackHeight: notifHistoryComp ? notifHistoryComp.notifStackHeight : 140
 
-    // Spring Constants
-    property real expandSpringTension: 5.0
-    property real expandSpringDamping: 0.40
-    property real tabSpringTension: 4.5
-    property real tabSpringDamping: 0.30
+    // Spring Constants (aligned with Style.qml tokens)
+    property real expandSpringTension: Style.springExpandTension
+    property real expandSpringDamping: Style.springExpandDamping
+    property real tabSpringTension: Style.springTabTension
+    property real tabSpringDamping: Style.springTabDamping
 
     // =========================================================================
     // 5. SETTINGS LOADING & CLOCK PROCESSES
@@ -570,7 +569,6 @@ FocusScope {
                     if (data.expanded_height !== undefined) root.expandedHeightVal = data.expanded_height;
                     if (data.bottom_radius !== undefined) { root.notchRadiusVal = data.bottom_radius; Style.bottomRadius = data.bottom_radius; }
                     if (data.dripping_ears !== undefined) root.drippingEarsVal = data.dripping_ears;
-                    if (data.app_columns !== undefined) root.appColumnsVal = data.app_columns;
                     if (data.workspace_overlay !== undefined) root.workspaceOverlayVal = data.workspace_overlay;
                     if (data.workspace_timeout !== undefined) root.workspaceTimeoutVal = data.workspace_timeout;
                     if (data.ws_anim_type !== undefined) root.wsAnimType = data.ws_anim_type;
@@ -828,7 +826,7 @@ FocusScope {
 
     Process {
         id: btStatusProc
-        command: ["python3", Quickshell.shellDir + "/scripts/network/manage_bluetooth.py"]
+        command: ["python3", Quickshell.shellDir + "/scripts/network/manage_bluetooth.py", "status"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -1149,18 +1147,17 @@ FocusScope {
                 }
             } else {
                 if (event.key === Qt.Key_Left) {
-                    root.powerSelectedIndex = (root.powerSelectedIndex - 1 + 5) % 5;
+                    root.powerSelectedIndex = (root.powerSelectedIndex - 1 + 4) % 4;
                     event.accepted = true;
                 } else if (event.key === Qt.Key_Right) {
-                    root.powerSelectedIndex = (root.powerSelectedIndex + 1) % 5;
+                    root.powerSelectedIndex = (root.powerSelectedIndex + 1) % 4;
                     event.accepted = true;
                 } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                     var actions = [
-                        { title: "Lock", cmd: "hyprlock || swaylock -f" },
-                        { title: "Logout", cmd: "hyprctl dispatch exit" },
-                        { title: "Suspend", cmd: "systemctl suspend" },
+                        { title: "Shutdown", cmd: "systemctl poweroff" },
                         { title: "Reboot", cmd: "systemctl reboot" },
-                        { title: "Shutdown", cmd: "systemctl poweroff" }
+                        { title: "Sleep", cmd: "systemctl suspend" },
+                        { title: "Logout", cmd: "hyprctl dispatch exit" }
                     ];
                     var chosen = actions[root.powerSelectedIndex];
                     powerMenuComp.trigger(chosen.title, chosen.cmd);
@@ -1174,6 +1171,51 @@ FocusScope {
     // 10. VISUAL PRESENTATION & GEOMETRY (DROP SHADOW & DRIPPING INVERTED EARS)
     // =========================================================================
 
+    component InvertedEarCanvas: Canvas {
+        id: earRoot
+        property bool isRight: false
+
+        width: Math.max(1, Math.round(root.effectiveEarSize))
+        height: Math.max(1, Math.round(root.effectiveEarSize))
+        canvasSize: Qt.size(width, height)
+        renderTarget: Canvas.FramebufferObject
+        visible: root.drippingEarsVal && root.effectiveEarSize > 0
+
+        onPaint: {
+            var ctx = getContext("2d");
+            var w = width;
+            var h = height;
+            ctx.clearRect(0, 0, w, h);
+            ctx.fillStyle = Style.background;
+            ctx.beginPath();
+            if (earRoot.isRight) {
+                ctx.moveTo(w, 0);
+                ctx.lineTo(0, 0);
+                ctx.lineTo(0, h);
+                ctx.arcTo(0, 0, w, 0, w);
+            } else {
+                ctx.moveTo(0, 0);
+                ctx.lineTo(w, 0);
+                ctx.lineTo(w, h);
+                ctx.arcTo(w, 0, 0, 0, w);
+            }
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        onWidthChanged: if (visible) requestPaint()
+        onHeightChanged: if (visible) requestPaint()
+        onVisibleChanged: if (visible) requestPaint()
+        Component.onCompleted: if (visible) requestPaint()
+
+        Connections {
+            target: root
+            function onEarSizeChanged() { if (earRoot.visible) earRoot.requestPaint(); }
+            function onEffectiveEarSizeChanged() { if (earRoot.visible) earRoot.requestPaint(); }
+            function onDrippingEarsValChanged() { if (earRoot.visible) earRoot.requestPaint(); }
+        }
+    }
+
     Item {
         id: shadowProxy
         z: -1
@@ -1183,78 +1225,18 @@ FocusScope {
         anchors.horizontalCenter: notchBox.horizontalCenter
         visible: false
 
-        Canvas {
+        InvertedEarCanvas {
             id: shadowEarLeft
-            width: Math.max(1, Math.round(root.effectiveEarSize))
-            height: Math.max(1, Math.round(root.effectiveEarSize))
-            canvasSize: Qt.size(width, height)
+            isRight: false
             anchors.top: parent.top
             anchors.right: shadowRect.left
-            visible: root.drippingEarsVal && root.effectiveEarSize > 0
-
-            onPaint: {
-                var ctx = getContext("2d");
-                var w = width;
-                var h = height;
-                ctx.clearRect(0, 0, w, h);
-                ctx.fillStyle = "#000000";
-                ctx.beginPath();
-                ctx.moveTo(0, 0);
-                ctx.lineTo(w, 0);
-                ctx.lineTo(w, h);
-                ctx.arcTo(w, 0, 0, 0, w);
-                ctx.closePath();
-                ctx.fill();
-            }
-
-            onWidthChanged: requestPaint()
-            onHeightChanged: requestPaint()
-            onVisibleChanged: if (visible) requestPaint()
-            Component.onCompleted: requestPaint()
-
-            Connections {
-                target: root
-                function onEarSizeChanged() { shadowEarLeft.requestPaint(); }
-                function onEffectiveEarSizeChanged() { shadowEarLeft.requestPaint(); }
-                function onDrippingEarsValChanged() { shadowEarLeft.requestPaint(); }
-            }
         }
 
-        Canvas {
+        InvertedEarCanvas {
             id: shadowEarRight
-            width: Math.max(1, Math.round(root.effectiveEarSize))
-            height: Math.max(1, Math.round(root.effectiveEarSize))
-            canvasSize: Qt.size(width, height)
+            isRight: true
             anchors.top: parent.top
             anchors.left: shadowRect.right
-            visible: root.drippingEarsVal && root.effectiveEarSize > 0
-
-            onPaint: {
-                var ctx = getContext("2d");
-                var w = width;
-                var h = height;
-                ctx.clearRect(0, 0, w, h);
-                ctx.fillStyle = "#000000";
-                ctx.beginPath();
-                ctx.moveTo(w, 0);
-                ctx.lineTo(0, 0);
-                ctx.lineTo(0, h);
-                ctx.arcTo(0, 0, w, 0, w);
-                ctx.closePath();
-                ctx.fill();
-            }
-
-            onWidthChanged: requestPaint()
-            onHeightChanged: requestPaint()
-            onVisibleChanged: if (visible) requestPaint()
-            Component.onCompleted: requestPaint()
-
-            Connections {
-                target: root
-                function onEarSizeChanged() { shadowEarRight.requestPaint(); }
-                function onEffectiveEarSizeChanged() { shadowEarRight.requestPaint(); }
-                function onDrippingEarsValChanged() { shadowEarRight.requestPaint(); }
-            }
         }
 
         Rectangle {
@@ -1263,7 +1245,7 @@ FocusScope {
             anchors.horizontalCenter: parent.horizontalCenter
             width: notchBox.width
             height: notchBox.height
-            color: "#000000"
+            color: Style.background
             bottomLeftRadius: notchBox.bottomLeftRadius
             bottomRightRadius: notchBox.bottomRightRadius
             topLeftRadius: 0
@@ -1285,94 +1267,26 @@ FocusScope {
         cached: false
         visible: root.shadowEnabledVal && root.shadowOpacityVal > 0.001 && root.shadowRadiusVal > 0
 
-        Behavior on color {
-            ColorAnimation { duration: Style.animNormal }
-        }
-        Behavior on radius {
-            NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad }
-        }
-        Behavior on verticalOffset {
-            NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad }
-        }
-        Behavior on spread {
-            NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad }
-        }
+        Behavior on color { ColorAnimation { duration: Style.animNormal } }
+        Behavior on radius { NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
+        Behavior on verticalOffset { NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
+        Behavior on spread { NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
     }
 
-    Canvas {
+    InvertedEarCanvas {
         id: earCanvasLeft
         z: 10
-        width: Math.max(1, Math.round(root.effectiveEarSize))
-        height: Math.max(1, Math.round(root.effectiveEarSize))
-        canvasSize: Qt.size(width, height)
+        isRight: false
         anchors.top: notchBox.top
         anchors.right: notchBox.left
-        visible: root.drippingEarsVal && root.effectiveEarSize > 0
-
-        onPaint: {
-            var ctx = getContext("2d");
-            var w = width;
-            var h = height;
-            ctx.clearRect(0, 0, w, h);
-            ctx.fillStyle = "#000000";
-            ctx.beginPath();
-            ctx.moveTo(0, 0);
-            ctx.lineTo(w, 0);
-            ctx.lineTo(w, h);
-            ctx.arcTo(w, 0, 0, 0, w);
-            ctx.closePath();
-            ctx.fill();
-        }
-
-        onWidthChanged: requestPaint()
-        onHeightChanged: requestPaint()
-        onVisibleChanged: if (visible) requestPaint()
-        Component.onCompleted: requestPaint()
-
-        Connections {
-            target: root
-            function onEarSizeChanged() { earCanvasLeft.requestPaint(); }
-            function onEffectiveEarSizeChanged() { earCanvasLeft.requestPaint(); }
-            function onDrippingEarsValChanged() { earCanvasLeft.requestPaint(); }
-        }
     }
 
-    Canvas {
+    InvertedEarCanvas {
         id: earCanvasRight
         z: 10
-        width: Math.max(1, Math.round(root.effectiveEarSize))
-        height: Math.max(1, Math.round(root.effectiveEarSize))
-        canvasSize: Qt.size(width, height)
+        isRight: true
         anchors.top: notchBox.top
         anchors.left: notchBox.right
-        visible: root.drippingEarsVal && root.effectiveEarSize > 0
-
-        onPaint: {
-            var ctx = getContext("2d");
-            var w = width;
-            var h = height;
-            ctx.clearRect(0, 0, w, h);
-            ctx.fillStyle = "#000000";
-            ctx.beginPath();
-            ctx.moveTo(w, 0);
-            ctx.lineTo(0, 0);
-            ctx.lineTo(0, h);
-            ctx.arcTo(0, 0, w, 0, w);
-            ctx.closePath();
-            ctx.fill();
-        }
-
-        onWidthChanged: requestPaint()
-        onHeightChanged: requestPaint()
-        onVisibleChanged: if (visible) requestPaint()
-        Component.onCompleted: requestPaint()
-
-        Connections {
-            target: root
-            function onEarSizeChanged() { earCanvasRight.requestPaint(); }
-            function onEffectiveEarSizeChanged() { earCanvasRight.requestPaint(); }
-            function onDrippingEarsValChanged() { earCanvasRight.requestPaint(); }
-        }
     }
 
     // =========================================================================
@@ -1403,10 +1317,10 @@ FocusScope {
                     : (root.isNotifMenuOpen
                         ? root.notifStackHeight
                         : (root.isAudioMenuOpen
-                            ? 175
+                            ? 190
                             : (root.isExpanded ? root.pageNotchHeight : Style.notchHeightCompact)))))
 
-        color: "#000000"
+        color: Style.background
         border.width: 0
 
         bottomLeftRadius: root.notchRadiusVal
@@ -1633,11 +1547,11 @@ FocusScope {
             StatusBar {
                 id: statusBarComp
                 anchors.top: parent.top
-                anchors.topMargin: 4
+                anchors.topMargin: 5
                 anchors.left: parent.left
-                anchors.leftMargin: 14
+                anchors.leftMargin: 16
                 anchors.right: parent.right
-                anchors.rightMargin: 14
+                anchors.rightMargin: 16
                 height: 20
 
                 currentPage: root.currentPage
@@ -1667,15 +1581,7 @@ FocusScope {
                 onWifiToggled: root.toggleWifiMenu()
                 onBluetoothToggled: root.toggleBluetoothMenu()
                 onNotifToggled: root.toggleNotifMenu()
-                onPowerToggled: {
-                    root.isPowerMenuOpen = !root.isPowerMenuOpen;
-                    root.isPowerConfirming = false;
-                    root.powerSelectedIndex = 0;
-                    root.isWifiMenuOpen = false;
-                    root.isBluetoothMenuOpen = false;
-                    root.isNotifMenuOpen = false;
-                    root.isAudioMenuOpen = false;
-                }
+                onPowerToggled: root.togglePowerMenu()
                 onSettingsClicked: root.openFullSettings()
             }
 
@@ -1683,13 +1589,13 @@ FocusScope {
             Item {
                 id: pageViewport
                 anchors.top: parent.top
-                anchors.topMargin: 28
+                anchors.topMargin: 31
                 anchors.left: parent.left
                 anchors.leftMargin: 14
                 anchors.right: parent.right
                 anchors.rightMargin: 14
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: 14
+                anchors.bottomMargin: 11
                 clip: true
 
                 Row {
@@ -1858,7 +1764,6 @@ FocusScope {
             onCloseRequested: root.isWifiMenuOpen = false
             onPowerToggled: function(val) {
                 root.wifiPower = val;
-                wifiStatusProc.running = true;
             }
         }
 
@@ -1873,7 +1778,6 @@ FocusScope {
             onCloseRequested: root.isBluetoothMenuOpen = false
             onPowerToggled: function(val) {
                 root.btPower = val;
-                btStatusProc.running = true;
             }
         }
 

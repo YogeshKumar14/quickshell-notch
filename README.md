@@ -1,8 +1,8 @@
 # QuickShell Top Notch
 
-[![Release](https://img.shields.io/badge/release-v2.6.1-blue.svg?style=flat-square)](https://github.com/YogeshKumar14/quickshell-notch/releases)
+[![Release](https://img.shields.io/badge/release-v2.7.0-blue.svg?style=flat-square)](https://github.com/YogeshKumar14/quickshell-notch/releases)
 [![License](https://img.shields.io/badge/license-MIT-green.svg?style=flat-square)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-73%20passed-brightgreen.svg?style=flat-square)](tests/)
+[![Tests](https://img.shields.io/badge/tests-97%20passed-brightgreen.svg?style=flat-square)](tests/)
 [![E2E Tests](https://img.shields.io/badge/e2e-59%20passed-brightgreen.svg?style=flat-square)](scripts/core/e2e_test_suite.py)
 [![Arch Linux](https://img.shields.io/badge/Arch%20Linux-supported-1793D1.svg?style=flat-square&logo=arch-linux&logoColor=white)](install.sh)
 [![Hyprland](https://img.shields.io/badge/Hyprland-%E2%89%A50.49-00A86B.svg?style=flat-square)](https://hyprland.org)
@@ -64,7 +64,7 @@ Top Notch morphs dynamically between a compact top-center status pill and an exp
 - **Matugen 4.2.0 Dynamic Theming**: High-speed zero-cache CAM16 palette generation pipeline with 11 custom Material You templates ([`templates/matugen/`](templates/matugen/)) for Hyprland, SwayNC, Cava, Waybar, Kitty, Rofi, etc., with backward-compatible Wallust support.
 - **Settings Controller**: 4-card grouped Settings window with Matugen/Wallust gliding pills, jitter-free fluid sliders, live Hyprland pure Lua batch persistence, animation tuning, and notch geometry controls.
 - **Direct Tab Switching IPC**: Direct navigation via socket commands (`stats`, `tab:0`, `tab:1`, `tab:2`, `tab:3`) allowing instant tab switching without toggling the notch closed.
-- **Authentic E2E & Verification Suites**: 73-test automated test suite ([`tests/`](tests/)) including 59-test live subsystem integration suite ([`scripts/core/e2e_test_suite.py`](scripts/core/e2e_test_suite.py)) across 4 rigorous tiers with real PipeWire/D-Bus/CAVA/Hyprland interfaces, plus a 209-test comprehensive verification harness ([`scripts/core/test_all_features.py`](scripts/core/test_all_features.py)).
+- **Authentic E2E & Verification Suites**: Automated pytest verification suite ([`tests/`](tests/)) covering unit/subsystem invariants (`tests/test_unit_subsystems.py`), D-Bus MPRIS seek/duration tests (`tests/test_mpris_seek.py`), and a multi-tier live subsystem integration suite ([`scripts/core/e2e_test_suite.py`](scripts/core/e2e_test_suite.py)) with real PipeWire/D-Bus/CAVA/Hyprland interfaces.
 
 ---
 
@@ -418,7 +418,6 @@ Socket path: `/tmp/quickshell-notch.sock` — send commands directly via `quicks
 │   ├── CustomSlider.qml           # Fluid slider with Easing.OutQuad monotonicity
 │   ├── CustomSwitch.qml           # Styled toggle switch
 │   ├── M3Icon.qml                 # Apple macOS SF Symbols & glyph vector icon renderer
-│   ├── MacIcon.qml                # Vector icon lookup helper
 │   └── SparklineCanvas.qml        # CPU/RAM graph rendering
 ├── packaging/
 │   ├── PKGBUILD                   # Arch Linux build script
@@ -429,24 +428,21 @@ Socket path: `/tmp/quickshell-notch.sock` — send commands directly via `quicks
 │   └── matugen/
 │       ├── config.toml            # Matugen configuration definition
 │       └── templates/             # 11 Material You templates (Hyprland, CAVA, SwayNC, etc.)
-├── tests/                         # Pytest automated test suite (73 tests passed)
-│   ├── test_adversarial_m1.py     # Extreme boundary & stress test suite (12 tests)
-│   ├── test_challenger_m1.py      # Regression & state machine verification (2 tests)
-│   └── test_e2e.py                # 4-tier authentic end-to-end integration tests (59 tests)
+├── tests/                         # Pytest automated unit, D-Bus & E2E verification suite
+│   ├── test_unit_subsystems.py    # Unit & subsystem invariants (QML, apps, walls, settings, icons)
+│   ├── test_mpris_seek.py         # D-Bus mock verification for MPRIS seek & duration engine
+│   └── test_e2e.py                # 4-tier authentic end-to-end integration tests
 ├── scripts/
 │   ├── core/
 │   │   ├── launch_quickshell.sh   # Clean relaunch (kills strays first)
 │   │   ├── validate_codebase.sh   # QML/Python/Bash validation pipeline
 │   │   ├── sandbox.sh             # Non-disruptive test instance launcher
-│   │   ├── e2e_test_suite.py      # Authentic 59-test live integration test harness
-│   │   ├── test_all_features.py   # 209-test comprehensive verification test suite
-│   │   ├── test_mpris_seek.py     # Exhaustive verification suite for MPRIS seeking engine
+│   │   ├── e2e_test_suite.py      # Authentic live subsystem integration test harness
 │   │   ├── atomic_write.py        # Crash-resilient atomic file write helper
 │   │   ├── process_utils.py       # PR_SET_PDEATHSIG child process lifecycle safety
 │   │   ├── osd.sh                 # Volume/brightness OSD helper
 │   │   ├── download_macos_fonts.sh # Apple SF Pro & SF Mono font downloader
-│   │   ├── download_macos_icons.sh # Apple macOS SF Symbols SVGs downloader
-│   │   └── download_m3_icons.sh   # Legacy redirect to download_macos_icons.sh
+│   │   └── download_macos_icons.sh # Apple macOS SF Symbols SVGs downloader
 │   ├── desktop/
 │   │   ├── get_apps.py            # Desktop entry scanner with caching
 │   │   ├── scan_wallpapers.py     # Parallel wallpaper thumbnail generator
@@ -497,30 +493,21 @@ This verifies QML syntax (`qmllint`), Python backend compilation (`py_compile`),
 
 ### Automated Test Suites
 
-#### 1. Pytest Test Suite (73 Tests Passed)
-Run the authoritative test suite covering adversarial boundary analysis, state regressions, and E2E system integration:
-
-```bash
-pytest tests/
-```
-
-#### 2. Authentic End-to-End Integration Test Suite (59 Tests Passed)
-Run the authentic integration test suite across real system interfaces (PipeWire, D-Bus, CAVA, Hyprland, IPC socket):
-
-```bash
-python3 ~/.config/quickshell/scripts/core/e2e_test_suite.py
-```
-
-#### 3. Comprehensive Feature Verification Harness (209 Tests)
-Run the comprehensive verification harness auditing all 15 subsystems:
+#### 1. Pytest Verification Suite
+Run the full unit, D-Bus MPRIS mock, network backend, and subsystem integration suite:
 
 ```bash
 quickshell-notch test
 # or:
-python3 ~/.config/quickshell/scripts/core/test_all_features.py
+pytest tests/ -v
 ```
 
-The suite audits 15 subsystems including QML syntax, settings schema type coercion, pure Lua persistence, IPC socket stress and fuzzing, notification D-Bus floods, process lifecycle orphan scans, wallpaper pipelines, desktop app scanner, network backends, hardware gauges, SceneGraph squircle masking, PipeWire `wpctl` routing, and MPRIS track duration & seek fallbacks.
+#### 2. Standalone Live E2E Runner
+Run only the live subsystem integration harness directly against PipeWire, D-Bus, CAVA, Hyprland, and IPC socket:
+
+```bash
+python3 ~/.config/quickshell/scripts/core/e2e_test_suite.py
+```
 
 ### Sandbox Mode
 

@@ -237,8 +237,8 @@ FocusScope {
                         anchors.leftMargin: 3
                         anchors.rightMargin: 3
                         radius: Style.radiusLarge
-                        color: isSelected ? Style.cardBgHover : (isHovered ? "#242426" : Style.cardBg)
-                        border.color: isSelected ? Style.accent : (isHovered ? Style.cardBorder : Qt.rgba(255, 255, 255, 0.12))
+                        color: isSelected ? Style.cardBgHover : (isHovered ? Style.surfaceElevated : Style.cardBg)
+                        border.color: isSelected ? Style.accent : (isHovered ? Style.borderStrong : Style.cardBorder)
                         border.width: isSelected ? 2.0 : 1.0
                         smooth: true
                         antialiasing: true

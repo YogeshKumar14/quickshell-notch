@@ -65,7 +65,7 @@ Item {
             height: root.trackHeight
             radius: root.trackHeight / 2
             anchors.centerIn: parent
-            color: "#3A3A3C"
+            color: Style.surfaceTrack
 
             Rectangle {
                 width: Math.max(height, control.visualPosition * parent.width)
@@ -86,7 +86,7 @@ Item {
             width: 14
             height: 14
             radius: 7
-            color: "#FFFFFF"
+            color: Style.textPrimary
             border.color: Qt.rgba(0, 0, 0, 0.15)
             border.width: 1.0
 

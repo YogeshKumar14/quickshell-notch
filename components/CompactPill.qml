@@ -143,7 +143,7 @@ Item {
                 font.weight: Font.Bold
                 font.letterSpacing: 0.8
                 style: Text.Raised
-                styleColor: "#000000"
+                styleColor: Style.background
                 color: Style.textPrimary
                 smooth: true
             }
@@ -166,7 +166,7 @@ Item {
                     font.family: Style.fontFamily
                     font.pixelSize: 8
                     font.weight: Font.Bold
-                    color: "#000000"
+                    color: Style.background
                 }
             }
         }
@@ -217,7 +217,7 @@ Item {
                         Rectangle {
                             anchors.centerIn: parent
                             width: parent.width; height: parent.height; radius: 3
-                            color: isOccupied ? '#ffffff' : Style.controlBorder
+                            color: isOccupied ? Style.textPrimary : Style.controlBorder
 
                             Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutQuad } }
                         }
@@ -305,7 +305,7 @@ Item {
                     id: compactArtMask
                     anchors.fill: parent
                     radius: compactArtBox.albumRadius
-                    color: "#000000"
+                    color: Style.background
                     visible: false
                     smooth: true
                     antialiasing: true
@@ -318,8 +318,8 @@ Item {
                     id: compactArtFallback
                     anchors.fill: parent
                     radius: compactArtBox.albumRadius
-                    color: "#2C2C2E"
-                    border.color: "#3A3A3C"
+                    color: Style.cardBgHover
+                    border.color: Style.surfaceTrack
                     border.width: 0.5
                     visible: compactArtImg.source.toString() === "" || compactArtImg.status !== Image.Ready
                     smooth: true

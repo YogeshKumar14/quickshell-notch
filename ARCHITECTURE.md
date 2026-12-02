@@ -116,15 +116,13 @@ graph TD
 │   ├── core/                     # Lifecycle, process safety, and validation tools
 │   │   ├── atomic_write.py       # Crash-resilient file write helper
 │   │   ├── process_utils.py      # Linux PR_SET_PDEATHSIG child process reaper
-│   │   ├── test_all_features.py  # 195-test automated test harness
-│   │   ├── test_mpris_seek.py    # Exhaustive verification suite for MPRIS seeking engine
 │   │   ├── validate_codebase.sh  # QML lint + Python compile + Bash AST validator
 │   │   ├── launch_quickshell.sh  # Clean daemon launcher with process reaper
 │   │   ├── sandbox.sh            # Isolated test environment launcher
 │   │   ├── osd.sh                # Volume/brightness OSD helper
+│   │   ├── e2e_test_suite.py     # Authentic 4-tier live subsystem E2E harness
 │   │   ├── download_macos_fonts.sh # Apple SF Pro & SF Mono font downloader
-│   │   ├── download_macos_icons.sh # Apple macOS SF Symbols SVGs downloader
-│   │   └── download_m3_icons.sh  # Legacy redirect to download_macos_icons.sh
+│   │   └── download_macos_icons.sh # Apple macOS SF Symbols SVGs downloader
 │   ├── desktop/                  # Desktop metadata providers
 │   │   ├── apply_wallpaper.sh    # Non-blocking wallpaper changer with wallust trigger
 │   │   ├── get_apps.py           # .desktop parser with icon heuristic resolver
@@ -245,11 +243,11 @@ Validates live subsystem interfaces without synthetic mocks across four rigorous
 - **Tier 3**: Pairwise Combinatorial Interactions (CAVA + tab switching, OSD + Nook, rapid toggle bursts + notifications).
 - **Tier 4**: Real-World Desktop Workloads & Stress Scenarios (full multi-step desktop workflows, 100+ rapid IPC storms, process reaper verification).
 
-### Comprehensive Feature Verification Suite
+### Pytest Verification Suite
 ```bash
-python3 ~/.config/quickshell/scripts/core/test_all_features.py
+pytest ~/.config/quickshell/tests -v
 ```
-Executes 209 automated tests across 15 modules covering all subsystem contracts, JSON schema types, and edge cases.
+Runs unit/subsystem invariants (`test_unit_subsystems.py`), D-Bus MPRIS seek/duration verification (`test_mpris_seek.py`), and multi-tier live subsystem integration (`test_e2e.py`).
 
 ---
 

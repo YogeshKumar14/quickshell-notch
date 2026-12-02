@@ -465,27 +465,13 @@ Item {
         }
     }
 
-    Timer {
-        id: posPollingTimer
-        interval: 500
-        running: root.isPlaying && root.isExpanded && root.activeTab === 0
-        repeat: true
-        onTriggered: {
-            root.pollPlayerctlPosition(false);
-        }
-        onRunningChanged: {
-            if (running) {
-                root.pollPlayerctlPosition(true);
-            }
-        }
-    }
-
-    // Real-time clock for calendar
+    // Real-time clock for calendar (active only when Media tab is visible)
     Timer {
         id: calendarTimer
         interval: 60000
-        running: true
+        running: root.isExpanded && root.activeTab === 0
         repeat: true
+        onRunningChanged: if (running) dateModelUpdate()
         onTriggered: dateModelUpdate()
     }
 
@@ -521,19 +507,20 @@ Item {
         anchors.left: parent.left
         anchors.leftMargin: 3
         anchors.top: parent.top
+        anchors.topMargin: 5
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 5
         width: 310
 
-        // Squircle Album Art (78x78px) with OpacityMask & Apple Music badge
+        // Squircle Album Art (76x76px) with OpacityMask & Apple Music badge
         Item {
             id: albumArtBox
             anchors.left: parent.left
-            anchors.bottom: parent.bottom
-            width: 78
-            height: 78
+            anchors.verticalCenter: parent.verticalCenter
+            width: 76
+            height: 76
 
-                readonly property real albumRadius: Style.bottomRadius > 0 ? Style.bottomRadius : Style.radiusLarge
+                readonly property real albumRadius: Style.bottomRadius > 0 ? Math.min(18, Style.bottomRadius) : Style.radiusLarge
 
                 // 1. Source Image (hidden, offscreen texture)
                 Image {
@@ -555,7 +542,7 @@ Item {
                     id: albumArtMask
                     anchors.fill: parent
                     radius: albumArtBox.albumRadius
-                    color: "#000000"
+                    color: Style.background
                     visible: false
                     smooth: true
                     antialiasing: true
@@ -568,8 +555,8 @@ Item {
                     id: albumArtFallback
                     anchors.fill: parent
                     radius: albumArtBox.albumRadius
-                    color: "#1C1C1E"
-                    border.color: "#2C2C2E"
+                    color: Style.cardBg
+                    border.color: Style.cardBorder
                     border.width: 1
                     visible: albumArtImg.source.toString() === "" || albumArtImg.status !== Image.Ready
                     smooth: true
@@ -625,7 +612,7 @@ Item {
                     height: 18
                     radius: 5.5
                     color: Style.appleMusicRed
-                    border.color: "#000000"
+                    border.color: Style.background
                     border.width: 1.5
                     smooth: true
                     antialiasing: true
@@ -636,7 +623,7 @@ Item {
                         anchors.centerIn: parent
                         name: "music_note"
                         size: 11
-                        color: "#FFFFFF"
+                        color: Style.textPrimary
                     }
                 }
             }
@@ -665,7 +652,7 @@ Item {
                     font.family: Style.fontFamily
                     font.pixelSize: 13
                     font.weight: Font.Bold
-                    color: "#FFFFFF"
+                    color: Style.textPrimary
                     elide: Text.ElideRight
                 }
 
@@ -698,7 +685,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         height: (root.canSeek && scrubMouse.containsMouse) ? 4 : 3
                         radius: height / 2
-                        color: "#3A3A3C"
+                        color: Style.surfaceTrack
 
                         Behavior on height { NumberAnimation { duration: 100 } }
 
@@ -708,7 +695,7 @@ Item {
                             anchors.bottom: parent.bottom
                             width: (root.trackLength > 0 && parent && parent.width > 0) ? Math.min(parent.width, Math.max(0, (root.cleanTrackPosition / root.trackLength) * parent.width)) : 0
                             radius: height / 2
-                            color: "#FFFFFF"
+                            color: Style.textPrimary
                             opacity: root.canSeek ? 1.0 : 0.6
                         }
                     }
@@ -773,7 +760,7 @@ Item {
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     width: 22; height: 22
-                    opacity: root.canSeek ? 1.0 : 0.35
+                    opacity: root.canSeek ? 1.0 : 0.5
                     scale: (root.canSeek && root.buttonAnims && rewMA.pressed) ? 0.85 : ((root.canSeek && root.buttonAnims && rewMA.containsMouse) ? 1.15 : 1.0)
                     Behavior on opacity { NumberAnimation { duration: 150 } }
                     Behavior on scale { enabled: root.buttonAnims; SpringAnimation { spring: root.tabSpringTension; damping: root.tabSpringDamping; epsilon: Style.springScaleEpsilon } }
@@ -782,7 +769,7 @@ Item {
                         anchors.centerIn: parent
                         name: "replay_10"
                         size: 14
-                        color: (root.canSeek && rewMA.containsMouse) ? "#FFFFFF" : Style.textSecondary
+                        color: (root.canSeek && rewMA.containsMouse) ? Style.textPrimary : Style.textLight
                     }
                     MouseArea {
                         id: rewMA
@@ -814,7 +801,7 @@ Item {
                             anchors.centerIn: parent
                             name: "skip_previous"
                             size: 15
-                            color: "#FFFFFF"
+                            color: Style.textPrimary
                         }
                         MouseArea {
                             id: prevMA
@@ -845,7 +832,7 @@ Item {
                             anchors.centerIn: parent
                             name: root.isPlaying ? "pause" : "play_arrow"
                             size: 20
-                            color: "#FFFFFF"
+                            color: Style.textPrimary
                         }
                         MouseArea {
                             id: playMA
@@ -876,7 +863,7 @@ Item {
                             anchors.centerIn: parent
                             name: "skip_next"
                             size: 15
-                            color: "#FFFFFF"
+                            color: Style.textPrimary
                         }
                         MouseArea {
                             id: nextMA
@@ -909,7 +896,7 @@ Item {
                         anchors.centerIn: parent
                         name: "laptopcomputer"
                         size: 14
-                        color: devMA.containsMouse ? "#FFFFFF" : Style.textSecondary
+                        color: devMA.containsMouse ? Style.textPrimary : Style.textLight
                     }
                     MouseArea {
                         id: devMA
@@ -931,7 +918,9 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: 3
         anchors.top: parent.top
+        anchors.topMargin: 5
         anchors.bottom: parent.bottom
+        anchors.bottomMargin: 5
         width: 260
 
         Column {
@@ -954,7 +943,7 @@ Item {
                         font.family: Style.fontFamily
                         font.pixelSize: 14
                         font.weight: Font.Bold
-                        color: "#FFFFFF"
+                        color: Style.textPrimary
                     }
                     Text {
                         text: root.todayDate.getFullYear().toString()
@@ -977,7 +966,7 @@ Item {
                             height: modelData.isToday ? 44 : 38
                             radius: modelData.isToday ? 9 : 0
                             anchors.verticalCenter: parent.verticalCenter
-                            color: modelData.isToday ? Style.systemBlue : "transparent"
+                            color: modelData.isToday ? Style.accent : "transparent"
                             Behavior on color { ColorAnimation { duration: 150 } }
 
                             Column {
@@ -991,7 +980,7 @@ Item {
                                     font.family: Style.fontFamily
                                     font.pixelSize: 8
                                     font.weight: modelData.isToday ? Font.DemiBold : Font.Normal
-                                    color: modelData.isToday ? "#FFFFFF" : Style.textSecondary
+                                    color: modelData.isToday ? Style.textPrimary : Style.textSecondary
                                 }
 
                                 // Day Number
@@ -1001,7 +990,7 @@ Item {
                                     font.family: Style.fontFamily
                                     font.pixelSize: modelData.isToday ? 13 : 12
                                     font.weight: Font.Bold
-                                    color: modelData.isToday ? "#FFFFFF" : "#C7C7CC"
+                                    color: modelData.isToday ? Style.textPrimary : Style.textBright
                                 }
                             }
                         }
@@ -1018,7 +1007,7 @@ Item {
                 M3Icon {
                     name: "calendar_badge_checkmark"
                     size: 18
-                    color: "#AEAEB2"
+                    color: Style.textLight
                     anchors.verticalCenter: parent.verticalCenter
                 }
 
@@ -1031,7 +1020,7 @@ Item {
                         font.family: Style.fontFamily
                         font.pixelSize: 11
                         font.weight: Font.Bold
-                        color: "#FFFFFF"
+                        color: Style.textPrimary
                     }
 
                     Text {

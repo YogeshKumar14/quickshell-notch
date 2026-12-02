@@ -1,11 +1,11 @@
 /**
  * WifiMenu.qml — Wi-Fi Network Selector & Connection Drawer for QuickShell Notch
  *
- * Renders the Wi-Fi quick-settings overlay:
- *   - Hardware radio power toggle (nmcli networking)
- *   - Auto-scanning network list with signal strength indicators and security locks
- *   - WPA/WPA2 password prompt modal with reveal toggle
- *   - One-click connection and status feedback
+ * Features:
+ *   - FocusScope keyboard support (Escape dismisses prompt/drawer, Enter connects)
+ *   - Instant cached list load (~65ms) with non-destructive background rescan
+ *   - Signal-sorted deduplicated SSIDs, security/saved indicators, disconnect & forget
+ *   - Inline error reporting & automatic password prompt on authentication failures
  */
 
 import QtQuick
@@ -14,32 +14,28 @@ import Quickshell
 import Quickshell.Io
 import "../theme"
 
-Item {
+FocusScope {
     id: root
 
-    /** Whether Wi-Fi menu overlay is currently visible */
     required property bool isOpen
-    /** Current hardware Wi-Fi power state */
     property bool wifiPower: false
-    /** Active connected SSID string */
     property string activeSsid: ""
     property alias wifiActiveSsid: root.activeSsid
-    /** Array of scanned Wi-Fi network objects [{ssid, signal, security, active}] */
+    property int activeSignal: 0
     property var networks: []
     property alias wifiNetworks: root.networks
 
-    /** Whether password input modal is currently open */
     property bool isPasswordPromptOpen: false
-    /** Target SSID requiring password authentication */
     property string promptSsid: ""
-    /** Current typed password text */
     property string passwordText: ""
-    /** Whether password text is shown in plaintext */
     property bool showPassword: false
 
-    /** Emitted when user dismisses the Wi-Fi drawer */
+    property string pendingAction: ""
+    property string pendingSsid: ""
+    property string errorMsg: ""
+    property bool _didAutoScan: false
+
     signal closeRequested()
-    /** Emitted when user toggles radio power switch */
     signal powerToggled(bool state)
 
     anchors.fill: parent
@@ -48,7 +44,30 @@ Item {
     opacity: isOpen ? 1.0 : 0.0
     visible: opacity > 0.01
 
-    Behavior on opacity { NumberAnimation { duration: root.isOpen ? 180 : 80; easing.type: Easing.OutQuad } }
+    Behavior on opacity { NumberAnimation { duration: root.isOpen ? Style.animNormal : 80; easing.type: Easing.OutQuad } }
+
+    function applyPayload(data, fromAction) {
+        if (!data) return;
+        if (data.power !== undefined) root.wifiPower = data.power;
+        root.wifiActiveSsid = data.active || "";
+        root.activeSignal = data.active_signal || 0;
+        if (Array.isArray(data.networks)) {
+            root.wifiNetworks = data.networks;
+        }
+        if (data.ok === false && data.error) {
+            root.errorMsg = data.error;
+            errorHideTimer.restart();
+            if (fromAction && data.needs_auth && root.pendingSsid !== "") {
+                root.promptSsid = root.pendingSsid;
+                root.passwordText = "";
+                root.showPassword = false;
+                root.isPasswordPromptOpen = true;
+                wifiPasswordInput.forceActiveFocus();
+            }
+        } else if (fromAction && data.ok !== false) {
+            root.errorMsg = "";
+        }
+    }
 
     onIsOpenChanged: {
         if (!isOpen) {
@@ -56,83 +75,140 @@ Item {
             passwordText = "";
             promptSsid = "";
             showPassword = false;
+            pendingAction = "";
+            pendingSsid = "";
+            errorMsg = "";
+            _didAutoScan = false;
             wifiScanner.running = false;
-            wifiToggler.running = false;
+            wifiRescanner.running = false;
         } else {
-            if (!wifiScanner.running && !wifiToggler.running) wifiScanner.running = true;
-        }
-    }
-
-    Process {
-        id: wifiScanner
-        command: ["python3", Quickshell.shellDir + "/scripts/network/manage_wifi.py"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    var data = JSON.parse(this.text);
-                    root.wifiPower = data && data.power !== undefined ? data.power : false;
-                    root.wifiActiveSsid = (data && data.active) || "";
-                    root.wifiNetworks = (data && Array.isArray(data.networks)) ? data.networks : [];
-                } catch(e) {}
+            forceActiveFocus();
+            _didAutoScan = false;
+            if (!wifiScanner.running && !wifiToggler.running) {
+                wifiScanner.running = true;
             }
         }
     }
 
+    Keys.onPressed: function(event) {
+        if (event.key === Qt.Key_Escape) {
+            if (root.isPasswordPromptOpen) {
+                root.isPasswordPromptOpen = false;
+            } else {
+                root.closeRequested();
+            }
+            event.accepted = true;
+        }
+    }
+
+    Timer {
+        id: errorHideTimer
+        interval: 6000
+        repeat: false
+        onTriggered: root.errorMsg = ""
+    }
+
+    // Fast cached scan (--rescan no) — populates UI immediately, then kicks off background hardware rescan
+    Process {
+        id: wifiScanner
+        command: ["python3", Quickshell.shellDir + "/scripts/network/manage_wifi.py", "list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    root.applyPayload(JSON.parse(this.text), false);
+                } catch (e) {}
+                if (root.isOpen && root.wifiPower && !root._didAutoScan && !wifiRescanner.running) {
+                    root._didAutoScan = true;
+                    wifiRescanner.running = true;
+                }
+            }
+        }
+    }
+
+    // Active hardware rescan (--rescan yes) — keeps cached list visible while scanning
+    Process {
+        id: wifiRescanner
+        command: ["python3", Quickshell.shellDir + "/scripts/network/manage_wifi.py", "rescan"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    root.applyPayload(JSON.parse(this.text), false);
+                } catch (e) {}
+            }
+        }
+    }
+
+    // Connection / radio mutation runner
     Process {
         id: wifiToggler
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    var data = JSON.parse(this.text);
-                    root.wifiPower = data && data.power !== undefined ? data.power : false;
-                    root.wifiActiveSsid = (data && data.active) || "";
-                    root.wifiNetworks = (data && Array.isArray(data.networks)) ? data.networks : [];
-                } catch(e) {}
-                scanTimer.restart();
+                    root.applyPayload(JSON.parse(this.text), true);
+                } catch (e) {}
+                root.pendingAction = "";
+                root.pendingSsid = "";
             }
         }
     }
 
-    Timer {
-        id: scanTimer
-        interval: 1000
-        running: false
-        repeat: false
-        onTriggered: if (!wifiScanner.running && !wifiToggler.running) wifiScanner.running = true
+    function runWifiCommand(actionName, ssid, args) {
+        root.pendingAction = actionName;
+        root.pendingSsid = ssid || "";
+        root.errorMsg = "";
+        wifiToggler.running = false;
+        wifiToggler.command = ["python3", Quickshell.shellDir + "/scripts/network/manage_wifi.py"].concat(args);
+        wifiToggler.running = true;
     }
 
     function connect(ssid, password) {
-        wifiToggler.running = false;
-        wifiToggler.command = ["python3", Quickshell.shellDir + "/scripts/network/manage_wifi.py", "connect", ssid, password || ""];
-        wifiToggler.running = true;
+        var args = ["connect", ssid];
+        if (password) args.push(password);
+        runWifiCommand("connect", ssid, args);
+    }
+
+    function disconnectActive() {
+        runWifiCommand("disconnect", root.wifiActiveSsid, ["disconnect"]);
+    }
+
+    function forgetNetwork(ssid) {
+        runWifiCommand("forget", ssid, ["forget", ssid]);
     }
 
     function togglePower(val) {
         root.wifiPower = val;
-        wifiToggler.running = false;
-        wifiToggler.command = ["python3", Quickshell.shellDir + "/scripts/network/manage_wifi.py", val ? "on" : "off"];
-        wifiToggler.running = true;
+        root.powerToggled(val);
+        runWifiCommand("power", "", [val ? "on" : "off"]);
     }
 
     function rescan() {
-        if (wifiScanner.running) return;
-        wifiScanner.running = true;
+        if (wifiRescanner.running) return;
+        if (!root.wifiPower) return;
+        wifiRescanner.running = true;
     }
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 14
-        spacing: 8
+        anchors.margins: Style.drawerMargin
+        spacing: Style.drawerSpacing
 
+        // === Unified Drawer Header ===
         RowLayout {
             Layout.fillWidth: true
+            Layout.preferredHeight: 26
             spacing: 8
+
+            M3Icon {
+                name: root.wifiPower ? "wifi" : "wifi_off"
+                size: 16
+                color: root.wifiPower ? Style.accent : Style.textMuted
+            }
 
             Text {
                 text: root.isPasswordPromptOpen ? "Enter Password" : "Wi-Fi Network"
                 font.family: Style.fontFamily
                 font.pixelSize: Style.fontSizeLarge
-                font.weight: Font.Bold
+                font.weight: Style.fontWeightBold
                 color: Style.textPrimary
             }
 
@@ -142,21 +218,19 @@ Item {
                 width: 24; height: 24; radius: 12
                 color: wifiRefM.containsMouse ? Style.cardBgHover : Style.cardBg
                 border.color: Style.cardBorder
+                border.width: 1
                 visible: !root.isPasswordPromptOpen && root.wifiPower
                 M3Icon {
-                    id: wifiRefText
+                    id: wifiRefIcon
                     anchors.centerIn: parent
                     name: "restart_alt"
                     size: 14
-                    color: Style.textPrimary
-
+                    color: (wifiRescanner.running || wifiScanner.running) ? Style.accent : Style.textPrimary
                     transformOrigin: Item.Center
                     RotationAnimation on rotation {
-                        running: wifiScanner.running || wifiToggler.running
-                        from: 0; to: 360; loops: Animation.Infinite; duration: 1000
-                        onRunningChanged: {
-                            if (!running) wifiRefText.rotation = 0;
-                        }
+                        running: wifiRescanner.running || wifiScanner.running || wifiToggler.running
+                        from: 0; to: 360; loops: Animation.Infinite; duration: Style.animSpinner
+                        onRunningChanged: if (!running) wifiRefIcon.rotation = 0
                     }
                 }
                 MouseArea {
@@ -168,8 +242,57 @@ Item {
             CustomSwitch {
                 visible: !root.isPasswordPromptOpen
                 checked: root.wifiPower
-                onToggled: function(val) {
-                    root.togglePower(val);
+                onToggled: function(val) { root.togglePower(val); }
+            }
+
+            Rectangle {
+                width: 24; height: 24; radius: 12
+                color: wifiCloseM.containsMouse ? Style.cardBgHover : Style.cardBg
+                border.color: Style.cardBorder
+                border.width: 1
+                M3Icon {
+                    anchors.centerIn: parent
+                    name: "close"
+                    size: 13
+                    color: Style.textLight
+                }
+                MouseArea {
+                    id: wifiCloseM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        if (root.isPasswordPromptOpen) root.isPasswordPromptOpen = false;
+                        else root.closeRequested();
+                    }
+                }
+            }
+        }
+
+        // === Inline Error Banner ===
+        Rectangle {
+            Layout.fillWidth: true
+            height: 30
+            radius: Style.radiusTile
+            color: Qt.rgba(Style.danger.r, Style.danger.g, Style.danger.b, 0.14)
+            border.color: Style.danger
+            border.width: 1
+            visible: root.errorMsg !== ""
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 10; anchors.rightMargin: 8
+                spacing: 6
+                M3Icon { name: "warning"; size: 14; color: Style.danger }
+                Text {
+                    Layout.fillWidth: true
+                    text: root.errorMsg
+                    font.family: Style.fontFamily; font.pixelSize: Style.fontSizeCaption
+                    font.weight: Style.fontWeightMedium
+                    color: Style.textPrimary
+                    elide: Text.ElideRight
+                }
+                MouseArea {
+                    width: 18; height: 18; cursorShape: Qt.PointingHandCursor
+                    onClicked: root.errorMsg = ""
+                    M3Icon { anchors.centerIn: parent; name: "close"; size: 11; color: Style.textSecondary }
                 }
             }
         }
@@ -177,31 +300,32 @@ Item {
         Item {
             Layout.fillWidth: true; Layout.fillHeight: true
 
+            // === Password Prompt View ===
             ColumnLayout {
                 anchors.fill: parent
-                spacing: 12
+                spacing: 10
                 opacity: root.isPasswordPromptOpen ? 1.0 : 0.0
-                scale: root.isPasswordPromptOpen ? 1.0 : 0.92
+                scale: root.isPasswordPromptOpen ? 1.0 : 0.94
                 visible: opacity > 0.01
 
-                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-                Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutCubic } }
+                Behavior on scale { NumberAnimation { duration: Style.animSlow; easing.type: Easing.OutCubic } }
 
                 Text {
                     Layout.alignment: Qt.AlignLeft
                     text: "Connecting to: " + root.promptSsid
                     font.family: Style.fontFamily
                     font.pixelSize: Style.fontSizeNormal
-                    font.weight: Font.DemiBold
+                    font.weight: Style.fontWeightSemibold
                     color: Style.textSecondary
                 }
 
                 Rectangle {
                     Layout.fillWidth: true
                     height: 40
-                    radius: Style.radiusSmall
-                    color: Style.surfaceDark
-                    border.color: wifiPasswordInput.activeFocus ? Style.accent : Style.itemBorder
+                    radius: Style.radiusTile
+                    color: Style.surfaceSubtle
+                    border.color: wifiPasswordInput.activeFocus ? Style.accent : Style.cardBorder
                     border.width: 1
 
                     RowLayout {
@@ -209,11 +333,7 @@ Item {
                         anchors.leftMargin: 10; anchors.rightMargin: 10
                         spacing: 8
 
-                        M3Icon {
-                            name: "lock"
-                            color: Style.textMuted
-                            size: 16
-                        }
+                        M3Icon { name: "lock"; color: Style.textMuted; size: 16 }
 
                         TextInput {
                             id: wifiPasswordInput
@@ -228,16 +348,7 @@ Item {
                             focus: root.isPasswordPromptOpen
                             onTextChanged: root.passwordText = text
                             verticalAlignment: TextInput.AlignVCenter
-
-                            Keys.onPressed: function(event) {
-                                if (event.key === Qt.Key_Escape) {
-                                    root.isPasswordPromptOpen = false;
-                                    event.accepted = true;
-                                }
-                            }
-
                             KeyNavigation.tab: wifiCancelBtn
-
                             onAccepted: {
                                 root.connect(root.promptSsid, root.passwordText);
                                 root.isPasswordPromptOpen = false;
@@ -264,20 +375,18 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.alignment: Qt.AlignRight
-                    spacing: 10
+                    spacing: 8
 
                     Rectangle {
                         id: wifiCancelBtn
-                        implicitWidth: 80; implicitHeight: 32; radius: 16
+                        implicitWidth: 84; implicitHeight: 32; radius: 16
                         color: wifiCancelM.containsMouse ? Style.cardBgHover : Style.cardBg
                         border.color: Style.controlBorder
-
+                        border.width: 1
                         Behavior on color { ColorAnimation { duration: Style.animFast; easing.type: Easing.OutQuad } }
-
                         Text {
-                            anchors.centerIn: parent
-                            text: "Cancel"
-                            font.family: Style.fontFamily; font.pixelSize: Style.fontSizeSmall; font.weight: Font.Bold
+                            anchors.centerIn: parent; text: "Cancel"
+                            font.family: Style.fontFamily; font.pixelSize: Style.fontSizeSmall; font.weight: Style.fontWeightBold
                             color: Style.textPrimary
                         }
                         MouseArea {
@@ -287,13 +396,13 @@ Item {
                     }
 
                     Rectangle {
-                        implicitWidth: 80; implicitHeight: 32; radius: 16
+                        implicitWidth: 84; implicitHeight: 32; radius: 16
                         color: Style.accent
-
+                        opacity: root.passwordText.length > 0 ? 1.0 : 0.65
                         Text {
-                            anchors.centerIn: parent
-                            text: "Connect"
-                            font.family: Style.fontFamily; font.pixelSize: Style.fontSizeSmall; font.weight: Font.Bold; color: Style.textOnAccent
+                            anchors.centerIn: parent; text: "Connect"
+                            font.family: Style.fontFamily; font.pixelSize: Style.fontSizeSmall; font.weight: Style.fontWeightBold
+                            color: Style.textOnAccent
                         }
                         MouseArea {
                             anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -306,54 +415,82 @@ Item {
                 }
             }
 
+            // === Network List View ===
             ColumnLayout {
                 anchors.fill: parent
                 spacing: 6
                 opacity: root.isPasswordPromptOpen ? 0.0 : 1.0
-                scale: root.isPasswordPromptOpen ? 0.92 : 1.0
+                scale: root.isPasswordPromptOpen ? 0.94 : 1.0
                 visible: opacity > 0.01
 
-                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-                Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutCubic } }
+                Behavior on scale { NumberAnimation { duration: Style.animSlow; easing.type: Easing.OutCubic } }
 
+                // Status / Connected Banner
                 Rectangle {
                     Layout.fillWidth: true
                     height: 36
-                    radius: Style.radiusSmall
-                    color: Style.surfaceDark
+                    radius: Style.radiusTile
+                    color: Style.surfaceSubtle
                     border.color: Style.accent
                     border.width: 1
-                    visible: root.wifiPower && (root.wifiActiveSsid !== "" || wifiToggler.running)
+                    visible: root.wifiPower && (root.wifiActiveSsid !== "" || (wifiToggler.running && root.pendingAction === "connect"))
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 10; anchors.rightMargin: 10
+                        anchors.leftMargin: 10; anchors.rightMargin: 8
                         spacing: 8
-                            M3Icon {
-                                id: wifiActiveIcon
-                                name: wifiToggler.running ? "restart_alt" : "wifi"
-                                color: Style.accent; size: 16
-                                transformOrigin: Item.Center
-                                RotationAnimation on rotation {
-                                    running: wifiToggler.running
-                                    from: 0; to: 360; loops: Animation.Infinite; duration: 1000
-                                    onRunningChanged: {
-                                        if (!running) wifiActiveIcon.rotation = 0;
-                                    }
-                                }
+
+                        M3Icon {
+                            id: wifiActiveIcon
+                            name: wifiToggler.running ? "restart_alt" : "wifi"
+                            color: Style.accent; size: 16
+                            transformOrigin: Item.Center
+                            RotationAnimation on rotation {
+                                running: wifiToggler.running
+                                from: 0; to: 360; loops: Animation.Infinite; duration: Style.animSpinner
+                                onRunningChanged: if (!running) wifiActiveIcon.rotation = 0
                             }
+                        }
+
                         Text {
-                            text: wifiToggler.running ? "Connecting to: " + root.promptSsid : "Connected: " + root.wifiActiveSsid
-                            font.family: Style.fontFamily; font.pixelSize: Style.fontSizeNormal
-                            font.weight: Font.Bold
+                            text: (wifiToggler.running && root.pendingAction === "connect")
+                                ? "Connecting to " + root.pendingSsid + "..."
+                                : (root.pendingAction === "disconnect" && wifiToggler.running)
+                                    ? "Disconnecting..."
+                                    : root.wifiActiveSsid
+                            font.family: Style.fontFamily; font.pixelSize: Style.fontSizeSmall
+                            font.weight: Style.fontWeightSemibold
                             color: Style.textPrimary
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                         }
-                        M3Icon { name: wifiToggler.running ? "" : "done"; color: Style.accent; size: 16 }
+
+                        Rectangle {
+                            visible: root.wifiActiveSsid !== "" && !wifiToggler.running
+                            implicitWidth: discLbl.implicitWidth + 14
+                            height: 22
+                            radius: 11
+                            color: discM.containsMouse ? Style.cardBgHover : Style.cardBg
+                            border.color: Style.cardBorder
+                            border.width: 1
+                            Text {
+                                id: discLbl
+                                anchors.centerIn: parent
+                                text: "Disconnect"
+                                font.family: Style.fontFamily; font.pixelSize: Style.fontSizeCaption
+                                font.weight: Style.fontWeightSemibold
+                                color: discM.containsMouse ? Style.danger : Style.textLight
+                            }
+                            MouseArea {
+                                id: discM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: root.disconnectActive()
+                            }
+                        }
                     }
                 }
 
+                // Empty / Off State
                 Rectangle {
                     Layout.fillWidth: true; Layout.fillHeight: true
                     color: "transparent"
@@ -363,20 +500,32 @@ Item {
                         anchors.centerIn: parent
                         spacing: 8
                         M3Icon {
+                            id: emptySpinIcon
                             anchors.horizontalCenter: parent.horizontalCenter
                             name: !root.wifiPower ? "wifi_off" : "restart_alt"
-                            size: 32
+                            size: 30
                             color: Style.textMuted
+                            transformOrigin: Item.Center
+                            RotationAnimation on rotation {
+                                running: root.wifiPower && (wifiScanner.running || wifiRescanner.running)
+                                from: 0; to: 360; loops: Animation.Infinite; duration: Style.animSpinner
+                                onRunningChanged: if (!running) emptySpinIcon.rotation = 0
+                            }
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: !root.wifiPower ? "Wi-Fi is Powered Off" : "Scanning networks..."
-                            font.family: Style.fontFamily; font.pixelSize: Style.fontSizeNormal
+                            text: !root.wifiPower
+                                ? "Wi-Fi is Powered Off"
+                                : (wifiScanner.running || wifiRescanner.running)
+                                    ? "Scanning nearby networks..."
+                                    : "No Wi-Fi networks found"
+                            font.family: Style.fontFamily; font.pixelSize: Style.fontSizeSmall
                             color: Style.textSecondary
                         }
                     }
                 }
 
+                // Network List
                 ListView {
                     id: wifiList
                     Layout.fillWidth: true; Layout.fillHeight: true
@@ -386,53 +535,93 @@ Item {
                     visible: root.wifiPower && root.wifiNetworks && root.wifiNetworks.length > 0
 
                     delegate: Rectangle {
-                        width: wifiList.width; height: 32; radius: Style.radiusSmall
+                        width: wifiList.width
+                        height: Style.drawerItemHeight
+                        radius: Style.radiusTile
+                        readonly property bool isBusy: wifiToggler.running && root.pendingSsid === modelData.ssid
                         color: modelData.active ? Style.itemBgActive : (netM.containsMouse ? Style.itemBgHover : Style.itemBg)
-                        border.color: modelData.active ? Style.accent : Style.itemBorder
+                        border.color: modelData.active ? Style.accent : Style.cardBorder
                         border.width: 1
 
                         Behavior on color { ColorAnimation { duration: Style.animFast; easing.type: Easing.OutQuad } }
                         Behavior on border.color { ColorAnimation { duration: Style.animFast; easing.type: Easing.OutQuad } }
 
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 8; anchors.rightMargin: 8
-                            spacing: 8
-
-                            M3Icon {
-                                name: "wifi"
-                                color: modelData.active ? Style.accent : Style.textSecondary
-                                size: 16
-                                opacity: modelData.signal > 75 ? 1.0 : (modelData.signal > 50 ? 0.75 : (modelData.signal > 25 ? 0.5 : 0.25))
-                            }
-
-                            Text {
-                                text: modelData.ssid
-                                font.family: Style.fontFamily; font.pixelSize: Style.fontSizeSmall
-                                color: Style.textPrimary
-                                Layout.fillWidth: true
-                                elide: Text.ElideRight
-                            }
-
-                            M3Icon {
-                                name: modelData.active ? "done" : (modelData.security ? "lock" : "")
-                                color: modelData.active ? Style.accent : Style.textMuted
-                                size: 16
-                            }
-                        }
-
                         MouseArea {
                             id: netM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                if (modelData.security && modelData.security !== "--" && !modelData.active && !modelData.saved) {
+                                if (wifiToggler.running) return;
+                                if (modelData.active) {
+                                    root.disconnectActive();
+                                } else if (modelData.security && !modelData.saved) {
                                     root.promptSsid = modelData.ssid;
                                     root.passwordText = "";
                                     root.showPassword = false;
                                     root.isPasswordPromptOpen = true;
                                     wifiPasswordInput.forceActiveFocus();
                                 } else {
-                                    root.promptSsid = modelData.ssid;
                                     root.connect(modelData.ssid, "");
+                                }
+                            }
+                        }
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 10; anchors.rightMargin: 8
+                            spacing: 8
+
+                            M3Icon {
+                                name: "wifi"
+                                color: modelData.active ? Style.accent : Style.textSecondary
+                                size: 15
+                                opacity: modelData.signal > 75 ? 1.0 : (modelData.signal > 50 ? 0.8 : (modelData.signal > 25 ? 0.55 : 0.35))
+                            }
+
+                            Text {
+                                text: modelData.ssid
+                                font.family: Style.fontFamily; font.pixelSize: Style.fontSizeSmall
+                                font.weight: modelData.active ? Style.fontWeightSemibold : Style.fontWeightRegular
+                                color: Style.textPrimary
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                            }
+
+                            Text {
+                                text: modelData.signal + "%"
+                                font.family: Style.fontFamilyMono; font.pixelSize: Style.fontSizeCaption
+                                color: Style.textMuted
+                            }
+
+                            // Forget button on saved networks when hovered
+                            Rectangle {
+                                visible: modelData.saved === true && (netM.containsMouse || forgetM.containsMouse) && !isBusy
+                                width: 22; height: 22; radius: 11
+                                color: forgetM.containsMouse ? Qt.rgba(Style.danger.r, Style.danger.g, Style.danger.b, 0.2) : "transparent"
+                                M3Icon {
+                                    anchors.centerIn: parent
+                                    name: "delete"
+                                    size: 13
+                                    color: forgetM.containsMouse ? Style.danger : Style.textMuted
+                                }
+                                MouseArea {
+                                    id: forgetM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                    onClicked: function(mouse) {
+                                        mouse.accepted = true;
+                                        root.forgetNetwork(modelData.ssid);
+                                    }
+                                }
+                            }
+
+                            M3Icon {
+                                id: rowStatusIcon
+                                name: isBusy ? "restart_alt" : (modelData.active ? "done" : (modelData.security ? "lock" : ""))
+                                color: (modelData.active || isBusy) ? Style.accent : (modelData.saved ? Style.textLight : Style.textMuted)
+                                size: 14
+                                visible: name !== ""
+                                transformOrigin: Item.Center
+                                RotationAnimation on rotation {
+                                    running: isBusy
+                                    from: 0; to: 360; loops: Animation.Infinite; duration: Style.animSpinner
+                                    onRunningChanged: if (!running) rowStatusIcon.rotation = 0
                                 }
                             }
                         }

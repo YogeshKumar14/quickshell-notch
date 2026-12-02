@@ -68,7 +68,7 @@ Item {
             Layout.fillWidth: true
             height: 6
             radius: 3
-            color: "#3A3A3C"
+            color: Style.surfaceTrack
             Layout.alignment: Qt.AlignVCenter
             clip: true
 

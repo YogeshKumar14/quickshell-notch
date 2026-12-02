@@ -311,7 +311,7 @@ FocusScope {
                             id: wallMask
                             anchors.fill: parent
                             radius: Style.radiusLarge
-                            color: "#000000"
+                            color: Style.background
                             visible: false
                             smooth: true
                             antialiasing: true
@@ -321,7 +321,7 @@ FocusScope {
                         Rectangle {
                             anchors.fill: parent
                             radius: Style.radiusLarge
-                            color: isSelected ? Style.cardBgHover : (isHovered ? "#242426" : Style.cardBg)
+                            color: isSelected ? Style.cardBgHover : (isHovered ? Style.surfaceElevated : Style.cardBg)
                             smooth: true
                             antialiasing: true
                         }
@@ -339,7 +339,7 @@ FocusScope {
                         Rectangle {
                             anchors.fill: parent
                             radius: Style.radiusLarge
-                            color: "#242426"
+                            color: Style.surfaceElevated
                             visible: model.path === "random"
                             smooth: true
                             antialiasing: true
@@ -359,8 +359,8 @@ FocusScope {
                                     text: "Random"
                                     font.family: Style.fontFamily
                                     font.pixelSize: 10
-                                    font.weight: Font.Bold
-                                    color: "#FFFFFF"
+                                    font.weight: Style.fontWeightBold
+                                    color: Style.textPrimary
                                 }
                             }
                         }
@@ -394,8 +394,8 @@ FocusScope {
                                 text: model.name
                                 font.family: Style.fontFamily
                                 font.pixelSize: 9
-                                font.weight: Font.Bold
-                                color: "#FFFFFF"
+                                font.weight: Style.fontWeightBold
+                                color: Style.textPrimary
                                 elide: Text.ElideRight
                             }
                         }
@@ -405,12 +405,12 @@ FocusScope {
                             anchors.fill: parent
                             radius: Style.radiusLarge
                             color: "transparent"
-                            border.color: isSelected ? Style.accent : (isHovered ? "#5A5A5E" : Qt.rgba(255, 255, 255, 0.12))
+                            border.color: isSelected ? Style.accent : (isHovered ? Style.borderStrong : Style.cardBorder)
                             border.width: isSelected ? 2.0 : 1.0
                             smooth: true
                             antialiasing: true
 
-                            Behavior on border.color { ColorAnimation { duration: 120 } }
+                            Behavior on border.color { ColorAnimation { duration: Style.animFast } }
                         }
 
                         MouseArea {

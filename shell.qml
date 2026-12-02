@@ -21,20 +21,23 @@ import "theme"
 Scope {
     id: root
 
-    // === Apple macOS San Francisco (SF Pro) & SF Mono Font Loaders ===
-    FontLoader { id: fontSfPro; source: Qt.resolvedUrl("assets/fonts/SF-Pro.ttf") }
-    FontLoader { id: fontSfProTextReg; source: Qt.resolvedUrl("assets/fonts/SF-Pro-Text-Regular.otf") }
-    FontLoader { id: fontSfProTextMed; source: Qt.resolvedUrl("assets/fonts/SF-Pro-Text-Medium.otf") }
-    FontLoader { id: fontSfProTextSemi; source: Qt.resolvedUrl("assets/fonts/SF-Pro-Text-Semibold.otf") }
-    FontLoader { id: fontSfProTextBold; source: Qt.resolvedUrl("assets/fonts/SF-Pro-Text-Bold.otf") }
-    FontLoader { id: fontSfProDispReg; source: Qt.resolvedUrl("assets/fonts/SF-Pro-Display-Regular.otf") }
-    FontLoader { id: fontSfProDispMed; source: Qt.resolvedUrl("assets/fonts/SF-Pro-Display-Medium.otf") }
-    FontLoader { id: fontSfProDispSemi; source: Qt.resolvedUrl("assets/fonts/SF-Pro-Display-Semibold.otf") }
-    FontLoader { id: fontSfProDispBold; source: Qt.resolvedUrl("assets/fonts/SF-Pro-Display-Bold.otf") }
-    FontLoader { id: fontSfMonoReg; source: Qt.resolvedUrl("assets/fonts/SFMono-Regular.otf") }
-    FontLoader { id: fontSfMonoMed; source: Qt.resolvedUrl("assets/fonts/SFMono-Medium.otf") }
-    FontLoader { id: fontSfMonoSemi; source: Qt.resolvedUrl("assets/fonts/SFMono-Semibold.otf") }
-    FontLoader { id: fontSfMonoBold; source: Qt.resolvedUrl("assets/fonts/SFMono-Bold.otf") }
+    // === Apple macOS San Francisco (SF Pro) & SF Mono Fallback Loaders ===
+    // Only instantiate FontLoaders if SF Pro isn't already installed system-wide (saves ~24 MB RAM)
+    Loader {
+        id: fontFallbackLoader
+        active: Qt.fontFamilies().indexOf("SF Pro") === -1
+        sourceComponent: Item {
+            FontLoader { source: Qt.resolvedUrl("assets/fonts/SF-Pro.ttf") }
+            FontLoader { source: Qt.resolvedUrl("assets/fonts/SF-Pro-Display-Regular.otf") }
+            FontLoader { source: Qt.resolvedUrl("assets/fonts/SF-Pro-Display-Medium.otf") }
+            FontLoader { source: Qt.resolvedUrl("assets/fonts/SF-Pro-Display-Semibold.otf") }
+            FontLoader { source: Qt.resolvedUrl("assets/fonts/SF-Pro-Display-Bold.otf") }
+            FontLoader { source: Qt.resolvedUrl("assets/fonts/SFMono-Regular.otf") }
+            FontLoader { source: Qt.resolvedUrl("assets/fonts/SFMono-Medium.otf") }
+            FontLoader { source: Qt.resolvedUrl("assets/fonts/SFMono-Semibold.otf") }
+            FontLoader { source: Qt.resolvedUrl("assets/fonts/SFMono-Bold.otf") }
+        }
+    }
 
     // Global Notification Engine
     ListModel {
@@ -56,7 +59,7 @@ Scope {
                 appIcon: notif.appIcon,
                 image: notif.image,
                 urgency: notif.urgency,
-                timestamp: new Date().toLocaleTimeString()
+                timestamp: Qt.formatTime(new Date(), "h:mm AP")
             });
             while (notifHistoryModel.count > 100) {
                 notifHistoryModel.remove(notifHistoryModel.count - 1);
@@ -132,6 +135,7 @@ Scope {
                         } else if (cmd.startsWith("settings:tab:")) {
                             var tabIdx = parseInt(cmd.split(":")[2]);
                             if (!isNaN(tabIdx) && tabIdx >= 0 && tabIdx <= 3) {
+                                settingsUnloadTimer.stop();
                                 settingsLoader.targetTab = tabIdx;
                                 if (!settingsLoader.active) {
                                     settingsLoader.active = true;
@@ -141,6 +145,7 @@ Scope {
                                 }
                             }
                         } else if (cmd === "settings") {
+                            settingsUnloadTimer.stop();
                             if (!settingsLoader.active) {
                                 settingsLoader.active = true;
                             } else if (settingsLoader.item) {
@@ -156,23 +161,17 @@ Scope {
                             notchComp.toggleWifiMenu();
                         } else if (cmd === "bluetooth" || cmd === "bt") {
                             notchComp.toggleBluetoothMenu();
+                        } else if (cmd === "power") {
+                            notchComp.togglePowerMenu();
                         } else if (cmd === "toggle") {
                             notchComp.dismissOsd();
                             notchComp.isExpanded = !notchComp.isExpanded;
                             if (notchComp.isExpanded) notchComp.currentPage = 0;
-                            notchComp.isNotifMenuOpen = false;
-                            notchComp.isPowerMenuOpen = false;
-                            notchComp.isWifiMenuOpen = false;
-                            notchComp.isBluetoothMenuOpen = false;
-                            notchComp.isAudioMenuOpen = false;
+                            notchComp.closeAllDrawers("");
                         } else if (cmd === "close") {
                             notchComp.dismissOsd();
                             notchComp.isExpanded = false;
-                            notchComp.isNotifMenuOpen = false;
-                            notchComp.isPowerMenuOpen = false;
-                            notchComp.isWifiMenuOpen = false;
-                            notchComp.isBluetoothMenuOpen = false;
-                            notchComp.isAudioMenuOpen = false;
+                            notchComp.closeAllDrawers("");
                         } else if (cmd.startsWith("osd:vol:")) {
                             var v = parseInt(cmd.split(":")[2]);
                             notchComp.isAudioMenuOpen = false;
@@ -190,13 +189,28 @@ Scope {
         }
     }
 
-    // iOS-Style Hyprland Settings Window (Lazy-loaded on first open)
+    // iOS-Style Hyprland Settings Window (Lazy-loaded on open, unloaded after close)
+    Timer {
+        id: settingsUnloadTimer
+        interval: 260
+        repeat: false
+        onTriggered: {
+            if (settingsLoader.item && !settingsLoader.item.isOpen) {
+                settingsLoader.active = false;
+            }
+        }
+    }
+
     LazyLoader {
         id: settingsLoader
         property int targetTab: -1
         SettingsWindow {
             id: settingsWin
             onNotchSettingsChanged: notchComp.refreshNotchSettings()
+            onIsOpenChanged: {
+                if (isOpen) settingsUnloadTimer.stop();
+                else settingsUnloadTimer.restart();
+            }
             Component.onCompleted: {
                 settingsWin.isOpen = true;
                 if (settingsLoader.targetTab >= 0) {
