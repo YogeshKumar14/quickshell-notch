@@ -1,8 +1,8 @@
 # QuickShell Top Notch
 
-[![Release](https://img.shields.io/badge/release-v2.7.0-blue.svg?style=flat-square)](https://github.com/YogeshKumar14/quickshell-notch/releases)
+[![Release](https://img.shields.io/badge/release-v2.7.1-blue.svg?style=flat-square)](https://github.com/YogeshKumar14/quickshell-notch/releases)
 [![License](https://img.shields.io/badge/license-MIT-green.svg?style=flat-square)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-97%20passed-brightgreen.svg?style=flat-square)](tests/)
+[![Tests](https://img.shields.io/badge/tests-106%20passed-brightgreen.svg?style=flat-square)](tests/)
 [![E2E Tests](https://img.shields.io/badge/e2e-59%20passed-brightgreen.svg?style=flat-square)](scripts/core/e2e_test_suite.py)
 [![Arch Linux](https://img.shields.io/badge/Arch%20Linux-supported-1793D1.svg?style=flat-square&logo=arch-linux&logoColor=white)](install.sh)
 [![Hyprland](https://img.shields.io/badge/Hyprland-%E2%89%A50.49-00A86B.svg?style=flat-square)](https://hyprland.org)

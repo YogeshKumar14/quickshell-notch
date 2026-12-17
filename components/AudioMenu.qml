@@ -14,6 +14,7 @@ FocusScope {
     id: root
 
     required property bool isOpen
+    property bool waitReveal: false
     property int volumeLevel: 50
     property bool volumeMuted: false
     property int micLevel: 50
@@ -23,13 +24,17 @@ FocusScope {
 
     signal closeRequested()
 
-    anchors.fill: parent
+    // Fixed drawer size prevents ColumnLayout/ListView per-frame reflow jitter during close
+    width: Style.notchWidthExpanded
+    height: 190
+    anchors.top: parent ? parent.top : undefined
+    anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
     z: 99
 
-    opacity: isOpen ? 1.0 : 0.0
+    opacity: (isOpen && !waitReveal) ? 1.0 : 0.0
     visible: opacity > 0.01
 
-    Behavior on opacity { NumberAnimation { duration: root.isOpen ? Style.animNormal : 80; easing.type: Easing.OutQuad } }
+    Behavior on opacity { NumberAnimation { duration: (root.isOpen && !root.waitReveal) ? 130 : 50; easing.type: Easing.OutQuad } }
 
     onIsOpenChanged: {
         if (isOpen) {
