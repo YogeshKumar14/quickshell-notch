@@ -88,6 +88,7 @@ FocusScope {
 
     /** OSD State */
     property bool isOsdActive: false
+    property string osdType: "volume"
     property string osdIcon: "volume_up"
     property int osdValue: 50
     property real animatedOsdValue: root.osdValue
@@ -97,9 +98,11 @@ FocusScope {
     property bool wasExpandedBeforeOsd: false
 
     Behavior on osdColor {
+        enabled: osdOverlayComp ? osdOverlayComp.visible : false
         ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad }
     }
     Behavior on animatedOsdValue {
+        enabled: osdOverlayComp ? osdOverlayComp.visible : false
         SpringAnimation {
             spring: 8.0
             damping: 0.40
@@ -111,31 +114,42 @@ FocusScope {
     function showOsd(type, value) {
         var num = Math.round(Number(value));
         if (isNaN(num)) num = 0;
-        var maxLimit = (type === "vol" || type === "volume") ? 150 : 100;
+        var isVolume = (type === "vol" || type === "volume");
+        var isBrightness = (type === "bri" || type === "brightness");
+        var maxLimit = isVolume ? 150 : 100;
         root.osdValue = Math.max(0, Math.min(maxLimit, num));
 
         if (!root.isOsdActive) {
             root.wasExpandedBeforeOsd = root.isExpanded;
         }
         root.isExpanded = false;
-        root.isOsdActive = true;
         root.isWorkspaceActive = false;
         workspaceDismissTimer.stop();
 
-        if (type === "vol" || type === "volume") {
-            root.osdColor = Style.accent;
+        if (isVolume) {
             if (root.volumeMuted || root.osdValue === 0) root.osdIcon = "volume_off";
             else if (root.osdValue < 50) root.osdIcon = "volume_down";
             else root.osdIcon = "volume_up";
-        } else if (type === "bri" || type === "brightness") {
-            root.osdColor = Style.warningYellow;
+            root.osdColor = Style.accent;
+            root.osdIconRotation = 0;
+            root.osdType = "volume";
+        } else if (isBrightness) {
             root.osdIcon = root.osdValue < 50 ? "brightness_low" : "brightness_high";
+            root.osdColor = Style.warningYellow;
             if (root.prevBrightnessLevel >= 0) {
                 if (root.osdValue > root.prevBrightnessLevel) root.osdIconRotation += 45;
                 else if (root.osdValue < root.prevBrightnessLevel) root.osdIconRotation -= 45;
             }
             root.prevBrightnessLevel = root.osdValue;
+            root.osdType = "brightness";
+        } else {
+            root.osdIcon = "volume_up";
+            root.osdColor = Style.accent;
+            root.osdIconRotation = 0;
+            root.osdType = (type !== undefined && type !== null && String(type) !== "") ? String(type) : "unknown";
         }
+
+        root.isOsdActive = true;
 
         root.isPowerMenuOpen = false;
         root.isWifiMenuOpen = false;
@@ -631,7 +645,7 @@ FocusScope {
         running: false
         repeat: false
         onTriggered: {
-            if (root.isExpanded && !root.isWifiMenuOpen && !root.isBluetoothMenuOpen && !root.isPowerMenuOpen && !root.isNotifMenuOpen && !root.isWifiPasswordPromptOpen) {
+            if (root.isExpanded && !root.isAnyDrawerOpen && !root.isWifiPasswordPromptOpen) {
                 root.isExpanded = false;
             }
         }
@@ -759,7 +773,7 @@ FocusScope {
     property bool isBluetoothMenuOpen: false
     property bool isNotifMenuOpen: false
     property bool notifMenuAutoOpened: false
-    readonly property bool grabsFocus: root.isExpanded || root.isNotifMenuOpen || root.isPowerMenuOpen || root.isWifiMenuOpen || root.isBluetoothMenuOpen
+    readonly property bool grabsFocus: root.isExpanded || root.isNotifMenuOpen || root.isPowerMenuOpen || root.isWifiMenuOpen || root.isBluetoothMenuOpen || root.isAudioMenuOpen
 
     // Unified drawer state tracking for organic motion transitions
     readonly property bool isAnyDrawerOpen: root.isPowerMenuOpen || root.isWifiMenuOpen || root.isBluetoothMenuOpen || root.isNotifMenuOpen || root.isAudioMenuOpen
@@ -1369,8 +1383,8 @@ FocusScope {
             onClicked: function(mouse) {
                 if (!root.isExpanded && !root.isNotifMenuOpen && !root.isPowerMenuOpen && !root.isWifiMenuOpen && !root.isBluetoothMenuOpen && !root.isAudioMenuOpen) {
                     if (root.showVisualizer) root.currentPage = 0;
+                    root.dismissOsd();
                     root.isExpanded = true;
-                    root.isOsdActive = false;
                     root.isWorkspaceActive = false;
                     autoCloseTimer.stop();
                 } else {
@@ -1461,6 +1475,7 @@ FocusScope {
         OsdOverlay {
             id: osdOverlayComp
             isOsdActive: root.isOsdActive
+            osdType: root.osdType
             osdIcon: root.osdIcon
             osdValue: root.osdValue
             animatedOsdValue: root.animatedOsdValue
@@ -1476,7 +1491,7 @@ FocusScope {
             anchors.top: parent.top
             anchors.horizontalCenter: parent.horizontalCenter
             opacity: {
-                if (root.isOsdActive || root.isAnyDrawerOpen) {
+                if (root.isOsdActive || root.isAnyDrawerOpen || audioMenuComp.visible) {
                     return 0.0;
                 }
                 if (root.isExpanded) {
@@ -1538,7 +1553,7 @@ FocusScope {
 
             Behavior on opacity {
                 NumberAnimation {
-                    duration: root.isReturningFromDrawer ? 110 : (root.isExpanded ? 140 : 60)
+                    duration: root.isAudioMenuOpen ? 50 : (root.isReturningFromDrawer ? 110 : (root.isExpanded ? 140 : 60))
                     easing.type: Easing.OutQuad
                 }
             }
@@ -1802,8 +1817,10 @@ FocusScope {
 
         AudioMenu {
             id: audioMenuComp
-            anchors.fill: parent
+            anchors.top: parent.top
+            anchors.horizontalCenter: parent.horizontalCenter
             isOpen: root.isAudioMenuOpen && !root.isOsdActive
+            waitReveal: expandedContainer.visible
             onCloseRequested: root.isAudioMenuOpen = false
         }
     }

@@ -4,6 +4,19 @@ All notable changes to QuickShell Top Notch are documented here.
 
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.7.1] - 2026-12-17
+
+### Changed
+- **Lighter Banana Yellow Theme Accent**: Updated `Style.warningYellow` and `Style.iosYellow` from `#FFD60A` to `#FFEE88` across `theme/Style.qml`, affecting the brightness OSD, low-battery indicators (`StatusBar.qml`, `BluetoothMenu.qml`), and pending state text (`SettingsWindow.qml`).
+- **Audio Drawer Non-Overlapping Handoff**: Added `waitReveal` sequential reveal gating between `expandedContainer` and `AudioMenu` plus `isAudioMenuOpen` guards on `autoCloseTimer` and `grabsFocus` in `TopNotch.qml`.
+
+### Fixed
+- **OSD Speaker Icon Rotation & Color Lag**:
+  - Split `components/OsdOverlay.qml` into isolated `volumeIconItem` (fixed `0°`) and `brightnessIconItem` (`_brightnessSpinAnim` recreated/destroyed per brightness session), wired explicit `osdType` propagation and `Behavior` visibility gating in `components/TopNotch.qml`, and disabled nested `ColorOverlay` FBO/color-animation lag (`animateColor: false`, `asynchronous: false`, `cached: false`) on OSD icons in `components/M3Icon.qml`.
+  - Guarded >100% boost warning orange (`!root.isBrightnessOsd && root.animatedOsdValue > 100`) so rapid volume boost → brightness switches never flash orange on the brightness bar.
+- **Audio Output & Input Close Jitter**: Replaced `anchors.fill: parent` in `components/AudioMenu.qml` with fixed `width: Style.notchWidthExpanded`, `height: 190` top-center geometry and `!audioMenuComp.visible` gating on `expandedContainer`, eliminating `ColumnLayout`/`ListView` compression jitter and double-exposure ghosting on open/close transitions.
+- **Regression Coverage**: Added `tests/test_osd_and_theme.py` (8 runtime `qmltestrunner`, Wayland pixel-parity, and sandbox OSD/yellow tests) and `test_audio_menu_close_no_reflow_or_overlap` in `tests/test_unit_subsystems.py` (106 total pytest tests).
+
 ## [2.7.0] - 2026-12-02
 
 ### Added

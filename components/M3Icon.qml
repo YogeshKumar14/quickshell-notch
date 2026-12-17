@@ -23,6 +23,10 @@ Item {
     property color color: Style.textPrimary
     /** Square dimension in pixels */
     property int size: 24
+    /** Whether internal color changes animate smoothly (disable when parent already animates color) */
+    property bool animateColor: true
+    /** Whether SVG rasterization runs asynchronously (disable for immediate OSD icon swaps) */
+    property bool asynchronous: true
 
     implicitWidth: size
     implicitHeight: size
@@ -38,7 +42,7 @@ Item {
         source: name !== "" ? Qt.resolvedUrl("../assets/icons/" + getSvgName(name) + ".svg") : ""
         sourceSize: Qt.size(Math.max(24, Math.ceil(root.size * 2)), Math.max(24, Math.ceil(root.size * 2)))
         fillMode: Image.PreserveAspectFit
-        asynchronous: true
+        asynchronous: root.asynchronous
         cache: true
         smooth: true
         mipmap: true
@@ -47,14 +51,18 @@ Item {
     }
 
     ColorOverlay {
+        id: colorOverlay
         anchors.fill: img
         source: img
         color: root.color
-        cached: true
+        cached: false
         smooth: true
         antialiasing: true
         visible: name !== "" && img.status === Image.Ready
 
-        Behavior on color { ColorAnimation { duration: 150 } }
+        Behavior on color {
+            enabled: root.animateColor
+            ColorAnimation { duration: 150; easing.type: Easing.OutQuad }
+        }
     }
 }

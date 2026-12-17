@@ -651,3 +651,123 @@ def test_hypr_keymap_limits_and_validation():
         hypr_keymap.KEYWORD_MAP["gaps_in"][1](True)
 
 
+def test_audio_menu_close_no_reflow_or_overlap():
+    """Verify AudioMenu avoids anchors.fill reflow and gates expandedContainer against double-exposure on close."""
+    import os
+    import shutil
+    import tempfile
+    import pytest
+
+    audio_qml = (COMPONENTS_DIR / "AudioMenu.qml").read_text(encoding="utf-8")
+    top_notch_qml = (COMPONENTS_DIR / "TopNotch.qml").read_text(encoding="utf-8")
+
+    root_head = audio_qml.split("z: 99")[0]
+    assert "anchors.fill: parent" not in root_head, "AudioMenu root must not bind anchors.fill: parent (causes close reflow jitter)"
+    assert "height: 190" in root_head
+    assert "audioMenuComp.visible" in top_notch_qml, "expandedContainer must wait for audioMenuComp.visible fade-out"
+
+    quickshell_bin = shutil.which("quickshell")
+    if quickshell_bin is None or not os.environ.get("WAYLAND_DISPLAY"):
+        return
+
+    harness_qml = """import Quickshell
+import QtQuick
+import "components"
+import "theme"
+
+Scope {
+    PanelWindow {
+        id: win
+        implicitWidth: 728
+        implicitHeight: 300
+        color: "transparent"
+        TopNotch {
+            id: tn
+            anchors.fill: parent
+        }
+    }
+
+    function findChildByProp(rootItem, prop) {
+        if (!rootItem) return null;
+        if (rootItem[prop] !== undefined) return rootItem;
+        var kids = rootItem.children || [];
+        for (var i = 0; i < kids.length; i++) {
+            var found = findChildByProp(kids[i], prop);
+            if (found) return found;
+        }
+        return null;
+    }
+
+    function findExpanded(notchBox) {
+        var kids = notchBox.children || [];
+        for (var i = 0; i < kids.length; i++) {
+            if (kids[i]["animProgress"] !== undefined) return kids[i];
+        }
+        return null;
+    }
+
+    property int stage: 0
+    property int tick: 0
+    property var errors: []
+
+    Timer {
+        interval: 16
+        running: true
+        repeat: true
+        onTriggered: {
+            var nb = tn.notchBoxItem;
+            var aud = findChildByProp(nb, "setSink");
+            var exp = findExpanded(nb);
+            if (!nb || !aud || !exp) {
+                console.log("MISSING_ITEMS");
+                Qt.exit(2);
+                return;
+            }
+            if (aud.visible && exp.visible) {
+                errors.push("AudioMenu and expandedContainer double-exposed at tick=" + tick + " nbH=" + nb.height);
+            }
+            if (aud.visible && aud.height !== 190) {
+                errors.push("AudioMenu height reflowed during close: h=" + aud.height);
+            }
+            if (stage === 0 && tick === 2) {
+                tn.isExpanded = true;
+                stage = 1; tick = 0; return;
+            } else if (stage === 1 && tick >= 30) {
+                tn.toggleAudioMenu();
+                stage = 2; tick = 0; return;
+            } else if (stage === 2 && tick >= 25) {
+                tn.toggleAudioMenu();
+                stage = 3; tick = 0; return;
+            } else if (stage === 3 && tick >= 32) {
+                if (errors.length > 0) {
+                    console.log("AUDIO_FAIL:", JSON.stringify(errors));
+                    Qt.exit(1);
+                }
+                console.log("AUDIO_CLOSE_PASS");
+                Qt.quit();
+                return;
+            }
+            tick++;
+        }
+    }
+}
+"""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        td = Path(tmpdir)
+        for sub in ("components", "theme", "assets", "scripts"):
+            (td / sub).symlink_to(BASE_DIR / sub)
+        harness = td / "harness.qml"
+        harness.write_text(harness_qml, encoding="utf-8")
+
+        env = dict(os.environ, QUICKSHELL_SANDBOX="1")
+        res = subprocess.run(
+            ["timeout", "12", quickshell_bin, "-n", "-p", str(harness)],
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        assert res.returncode == 0, f"AudioMenu sandbox probe failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}"
+        assert "AUDIO_CLOSE_PASS" in res.stdout, f"Missing AUDIO_CLOSE_PASS:\n{res.stdout}\n{res.stderr}"
+
+
+
