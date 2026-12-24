@@ -121,6 +121,43 @@ Item {
                 Layout.fillWidth: true
             }
 
+            // Instant 1-click Lock Screen pill (no countdown)
+            Rectangle {
+                visible: !root.isConfirming
+                Layout.preferredHeight: 24
+                Layout.preferredWidth: lockRow.implicitWidth + 14
+                radius: 12
+                color: powerLockM.containsMouse ? Qt.alpha(Style.accent, 0.24) : Style.cardBg
+                border.color: powerLockM.containsMouse ? Qt.alpha(Style.accent, 0.55) : Style.cardBorder
+                border.width: 1
+                scale: powerLockM.pressed ? 0.92 : (powerLockM.containsMouse ? 1.05 : 1.0)
+                Behavior on scale { SpringAnimation { spring: 5.5; damping: 0.30; epsilon: Style.springScaleEpsilon } }
+                Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
+                Behavior on border.color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
+
+                RowLayout {
+                    id: lockRow
+                    anchors.centerIn: parent
+                    spacing: 4
+                    M3Icon { name: "lock"; size: 11; color: powerLockM.containsMouse ? Style.accent : Style.textLight }
+                    Text {
+                        text: "Lock"
+                        font.family: Style.fontFamily
+                        font.pixelSize: 11
+                        font.weight: Font.DemiBold
+                        color: powerLockM.containsMouse ? Style.textPrimary : Style.textLight
+                    }
+                }
+                MouseArea {
+                    id: powerLockM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        powerProc.command = ["python3", Quickshell.shellDir + "/scripts/notch/notch_ipc.py", "lock"];
+                        powerProc.running = true;
+                        root.closeRequested();
+                    }
+                }
+            }
+
             Rectangle {
                 width: 24; height: 24; radius: 12
                 color: powerCloseM.containsMouse ? Style.cardBgHover : Style.cardBg

@@ -4,6 +4,28 @@ All notable changes to QuickShell Top Notch are documented here.
 
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.10.0] - 2026-12-24
+
+### Added
+- **Bouncy Native Wayland Lock Screen (`SUPER + L`)**:
+  - Added `components/LockScreen.qml` (`WlSessionLock` + `PamContext { config: "hyprlock" }`), `components/LockScreenView.qml`, and `components/LockDigit.qml` with bundled variable font `assets/fonts/Fredoka.ttf` (`assets/fonts/Fredoka-OFL.txt`).
+  - Features stacked fat duotone `HH`/`MM` digits with squish-and-roll tick animations and zero-FBO dual-offset glyph shadows, neutral-dimmed blurred wallpaper with auto-contrast minute color, morphing geometric password shapes (circle, squircle, diamond, tilted pill), independent 4-bar equalizer, Caps Lock warning chip, 2-click power capsule, and RAM-only `grim` live-window crossfade.
+  - Added `scripts/desktop/cache_lock_wallpaper.py` (hooked into `scripts/desktop/apply_wallpaper.sh`) to pre-generate lightweight sharp and half-res blurred JPEGs in `~/.cache/quickshell/lockscreen/` (eliminating 8K PNG decode freezes).
+  - Wired `lock` IPC command across `shell.qml`, `scripts/notch/notch_ipc.py`, `bin/quickshell-notch`, and instant **Lock** pill in `components/PowerMenu.qml`.
+- **Native Zero-FBO Shaders (Purged `Qt5Compat.GraphicalEffects`)**: Added `shaders/icon_tint.frag` / `.qsb` and `shaders/rounded_mask.frag` / `.qsb`, replacing all `Qt5Compat.GraphicalEffects` usage across `M3Icon.qml`, `CompactPill.qml`, `MediaController.qml`, `WallpaperSelector.qml`, and `LockScreenView.qml`.
+
+### Changed
+- **Performance & Memory Optimization Pass**:
+  - Lazy-loaded `PowerMenu`, `WifiMenu`, `BluetoothMenu`, `NotificationHistory`, `AudioMenu`, and `HardwareStats` via `Loader`s with unload timers in `components/TopNotch.qml`, and computed `notifCount` / `notifStackHeight` without keeping `NotificationHistory` mounted.
+  - Lazy-loaded all 5 tabs in `components/SettingsWindow.qml` behind a single active-tab `Loader` (keeping Tab 2's GPU preview unloaded until opened), throttled Tab 2 preview from `60 FPS` `FrameAnimation` to a real-time `33ms` (`30 FPS`) `Timer`, deduplicated and deferred open-time disk sync, kept `settingsLoader` warm for `15s` in `shell.qml` (dropping cold-open CPU spike from `58.3%` to `35.0%` and Tab 0 idle overhead to `~1.3%`), and set `currentTab` before `isOpen` on `settings:tab:` IPC.
+  - Tuned collapsed audio Aurora pacing to `30 Hz` (`cava` rate), skipped silent-frame `visualizerBars` churn, and replaced `CompactPill`'s 12 `SpringAnimation` bars with direct `30 Hz` organic inertia physics.
+  - Removed obsolete `qt6-5compat` dependency from `PKGBUILD`, `packaging/PKGBUILD`, `packaging/PKGBUILD-git`, and `README.md`.
+
+### Fixed
+- **Bottom Waveform Lock/Unlock Suppression**: Added `suppressed` hold, `180ms` post-unlock reveal delay, explicit `NumberAnimation`, and a Quickshell `0.3.2` `secureStateChanged` unlock workaround (`_resetUnlockState()` + `_engageSessionLock()` guard fix) so `BottomAmbientGlow` smoothly fades out on lock, unmaps at `0%` GPU/CPU while locked, and reliably fades back in after unlock.
+- **Squished Non-Square SVG Icons**: Sized `M3Icon.qml`'s `ShaderEffect` overlay to `img.paintedWidth × img.paintedHeight` centered on `img` so non-square icons (e.g. Settings, Power) preserve their exact aspect ratio.
+- **Test Harness Updates**: Symlinked `shaders/` in temp sandboxes and updated assertions for native `ShaderEffect.u_color` and lazy-loaded `AudioMenu` in `tests/test_osd_and_theme.py` and `tests/test_unit_subsystems.py`.
+
 ## [2.9.0] - 2026-12-24
 
 ### Added

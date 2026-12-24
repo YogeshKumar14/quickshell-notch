@@ -81,6 +81,7 @@ Notch Controls:
   wifi                  Toggle Wi-Fi drawer
   bluetooth, bt         Toggle Bluetooth drawer
   power                 Toggle Power confirmation drawer
+  lock                  Lock session via native QuickShell lock screen
   settings [0-3]        Open Notch Settings window (optionally to tab index)
   reload_settings       Reload notch preferences from disk without restart
 
@@ -300,7 +301,7 @@ case "$CMD" in
     ipc)
         cmd_ipc "$@"
         ;;
-    toggle|close|nook|apps|tray|walls|stats|audio|notifs|notifs:clear|wifi|bluetooth|bt|power)
+    toggle|close|nook|apps|tray|walls|stats|audio|notifs|notifs:clear|wifi|bluetooth|bt|power|lock)
         cmd_ipc "$CMD"
         ;;
     reload_settings|reload-settings)

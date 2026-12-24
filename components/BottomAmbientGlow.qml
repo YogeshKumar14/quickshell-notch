@@ -21,6 +21,8 @@ PanelWindow {
     required property real glowOpacity
     required property real glowSensitivity
     property bool glow60Fps: false
+    /** Suppresses & fades out the waveform while locking/locked, then fades back in smoothly after unlock */
+    property bool suppressed: false
     required property bool isAudioActive
     required property var visualizerBars
     required property real audioEnergy
@@ -60,16 +62,53 @@ PanelWindow {
         onTriggered: if (!root.isAudioActive) root._audioHold = false
     }
 
-    readonly property bool shouldShow: root.glowEnabled && root._audioHold
-    property real fade: root.shouldShow ? 1.0 : 0.0
-    Behavior on fade {
-        NumberAnimation {
-            duration: root.shouldShow ? 260 : 650
-            easing.type: Easing.OutQuad
+    // Hold suppression briefly after unlock so desktop compositing settles before fading waveform back in
+    property bool _lockHold: root.suppressed
+    property bool _postUnlockFade: false
+    onSuppressedChanged: {
+        if (root.suppressed) {
+            unlockRevealDelayTimer.stop();
+            root._postUnlockFade = false;
+            root._lockHold = true;
+        } else {
+            unlockRevealDelayTimer.restart();
+        }
+    }
+    Timer {
+        id: unlockRevealDelayTimer
+        interval: 180
+        repeat: false
+        onTriggered: {
+            if (!root.suppressed) {
+                root._postUnlockFade = root.glowEnabled && root._audioHold;
+                root._lockHold = false;
+            }
         }
     }
 
-    visible: root.glowEnabled && root.fade > 0.005
+    // Fade via explicit NumberAnimation (100% deterministic even across PanelWindow unmap/remap!)
+    readonly property bool shouldShow: root.glowEnabled && root._audioHold && !root._lockHold
+    property real fade: 0.0
+    NumberAnimation {
+        id: fadeAnim
+        target: root
+        property: "fade"
+        easing.type: Easing.OutQuad
+    }
+    function _syncFade() {
+        fadeAnim.stop();
+        var isPostUnlock = root.shouldShow && root._postUnlockFade;
+        root._postUnlockFade = false;
+        fadeAnim.to = root.shouldShow ? 1.0 : 0.0;
+        fadeAnim.duration = root._lockHold ? 180 : (root.shouldShow ? (isPostUnlock ? 380 : 260) : 650);
+        fadeAnim.start();
+    }
+    Component.onCompleted: if (root.shouldShow) root._syncFade()
+    onShouldShowChanged: root._syncFade()
+
+    // Map surface immediately when shouldShow turns true so the fade-in animation always ticks!
+    // Unmaps completely once fade settles <= 0.005 (0% GPU/CPU when silent or locked).
+    visible: root.glowEnabled && (root.shouldShow || root.fade > 0.005)
 
     // Plain-JS accumulator for 8 smoothly-interpolated mirrored bands (zero GC churn)
     property var _state: ({

@@ -657,7 +657,7 @@ def test_audio_menu_close_no_reflow_or_overlap():
     root_head = audio_qml.split("z: 99")[0]
     assert "anchors.fill: parent" not in root_head, "AudioMenu root must not bind anchors.fill: parent (causes close reflow jitter)"
     assert "height: 190" in root_head
-    assert "audioMenuComp.visible" in top_notch_qml, "expandedContainer must wait for audioMenuComp.visible fade-out"
+    assert "audioMenuComp && audioMenuComp.visible" in top_notch_qml, "expandedContainer must wait for audioMenuComp.visible fade-out"
 
     quickshell_bin = shutil.which("quickshell")
     if quickshell_bin is None or not os.environ.get("WAYLAND_DISPLAY"):
@@ -709,26 +709,31 @@ Scope {
         repeat: true
         onTriggered: {
             var nb = tn.notchBoxItem;
-            var aud = findChildByProp(nb, "setSink");
+            var aud = tn.audioMenuComp;
             var exp = findExpanded(nb);
-            if (!nb || !aud || !exp) {
+            if (!nb || !exp) {
                 console.log("MISSING_ITEMS");
                 Qt.exit(2);
                 return;
             }
-            if (aud.visible && exp.visible) {
-                errors.push("AudioMenu and expandedContainer double-exposed at tick=" + tick + " nbH=" + nb.height);
-            }
-            if (aud.visible && aud.height !== 190) {
-                errors.push("AudioMenu height reflowed during close: h=" + aud.height);
-            }
             if (stage === 0 && tick === 2) {
+                if (aud) {
+                    errors.push("AudioMenu should be lazy-unloaded before opening");
+                }
                 tn.isExpanded = true;
                 stage = 1; tick = 0; return;
-            } else if (stage === 1 && tick >= 30) {
+            }
+            if (aud && aud.visible && exp.visible) {
+                errors.push("AudioMenu and expandedContainer double-exposed at tick=" + tick + " nbH=" + nb.height);
+            }
+            if (aud && aud.visible && aud.height !== 190) {
+                errors.push("AudioMenu height reflowed during close: h=" + aud.height);
+            }
+            if (stage === 1 && tick >= 30) {
                 tn.toggleAudioMenu();
                 stage = 2; tick = 0; return;
             } else if (stage === 2 && tick >= 25) {
+                if (!aud) errors.push("AudioMenu failed to lazy-load on open");
                 tn.toggleAudioMenu();
                 stage = 3; tick = 0; return;
             } else if (stage === 3 && tick >= 32) {
@@ -747,7 +752,7 @@ Scope {
 """
     with tempfile.TemporaryDirectory() as tmpdir:
         td = Path(tmpdir)
-        for sub in ("components", "theme", "assets", "scripts"):
+        for sub in ("components", "theme", "assets", "scripts", "shaders"):
             (td / sub).symlink_to(BASE_DIR / sub)
         harness = td / "harness.qml"
         harness.write_text(harness_qml, encoding="utf-8")

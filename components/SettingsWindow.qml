@@ -31,11 +31,27 @@ PanelWindow {
         getNotchProc.running = true;
     }
 
-    onIsOpenChanged: {
-        if (isOpen) syncFromDisk();
+    Timer {
+        id: syncDelayTimer
+        interval: 90
+        repeat: false
+        onTriggered: {
+            if (root.isOpen) root.syncFromDisk();
+        }
     }
 
-    Component.onCompleted: syncFromDisk()
+    onIsOpenChanged: {
+        if (isOpen) {
+            hasPendingChanges = false;
+            syncDelayTimer.restart();
+        } else {
+            syncDelayTimer.stop();
+        }
+    }
+
+    Component.onCompleted: {
+        if (isOpen) syncDelayTimer.restart();
+    }
 
     visible: isOpen
     implicitWidth: 860
@@ -310,12 +326,18 @@ PanelWindow {
     Behavior on previewColorMid { ColorAnimation { duration: 320; easing.type: Easing.InOutCubic } }
     Behavior on previewColorBright { ColorAnimation { duration: 320; easing.type: Easing.InOutCubic } }
 
-    FrameAnimation {
+    Timer {
         id: previewAnim
+        interval: 33
+        repeat: true
         running: root.isOpen && root.currentTab === 2 && root.auroraEnabledVal
+        property real _lastMs: 0
+        onRunningChanged: _lastMs = running ? Date.now() : 0
         onTriggered: {
+            var now = Date.now();
+            var dt = _lastMs > 0 ? Math.min((now - _lastMs) / 1000.0, 0.05) : 0.033;
+            _lastMs = now;
             var st = root._previewState;
-            var dt = Math.min(frameTime, 0.05);
             if (root.auroraBreathEnabledVal) {
                 var omega = 6.283185307179586 / Math.max(2.0, root.auroraBreathSpeedVal);
                 st.breathPhase = (st.breathPhase + dt * omega) % 6.283185307179586;
@@ -1149,23 +1171,30 @@ PanelWindow {
                             id: activeCol
                             width: flickView.width - 10
                             height: implicitHeight
-                            implicitHeight: {
-                                if (root.currentTab === 0) return tab0Col.implicitHeight;
-                                if (root.currentTab === 1) return tab1Col.implicitHeight;
-                                if (root.currentTab === 2) return tab2Col.implicitHeight;
-                                if (root.currentTab === 3) return tab3Col.implicitHeight;
-                                if (root.currentTab === 4) return tab4Col.implicitHeight;
-                                return 0;
+                            implicitHeight: tabLoader.item ? tabLoader.item.implicitHeight : 0
+
+                            Loader {
+                                id: tabLoader
+                                width: parent.width
+                                active: root.isOpen
+                                sourceComponent: {
+                                    if (root.currentTab === 0) return tab0Comp;
+                                    if (root.currentTab === 1) return tab1Comp;
+                                    if (root.currentTab === 2) return tab2Comp;
+                                    if (root.currentTab === 3) return tab3Comp;
+                                    if (root.currentTab === 4) return tab4Comp;
+                                    return null;
+                                }
                             }
 
                             // =================================================
                             // TAB 0: HYPRLAND
                             // =================================================
-                            ColumnLayout {
-                                id: tab0Col
-                                width: parent.width
-                                spacing: 12
-                                visible: root.currentTab === 0
+                            Component {
+                                id: tab0Comp
+                                ColumnLayout {
+                                    width: parent ? parent.width : activeCol.width
+                                    spacing: 12
 
                                 SettingsCard {
                                     titleText: "Window Layout & Tiling"
@@ -1296,16 +1325,17 @@ PanelWindow {
                                         onToggledByUser: function(v) { root.inputNaturalScrollVal = v; }
                                     }
                                 }
+                                }
                             }
 
                             // =================================================
                             // TAB 1: NOTCH GEOMETRY & MOTION
                             // =================================================
-                            ColumnLayout {
-                                id: tab1Col
-                                width: parent.width
-                                spacing: 12
-                                visible: root.currentTab === 1
+                            Component {
+                                id: tab1Comp
+                                ColumnLayout {
+                                    width: parent ? parent.width : activeCol.width
+                                    spacing: 12
 
                                 SettingsCard {
                                     titleText: "Dimensions & Geometry"
@@ -1437,16 +1467,17 @@ PanelWindow {
                                         onOptionChosen: function(v) { root.buttonSpeedVal = v; }
                                     }
                                 }
+                                }
                             }
 
                             // =================================================
                             // TAB 2: AURORA & RIM (WITH LIVE SHADER PREVIEW)
                             // =================================================
-                            ColumnLayout {
-                                id: tab2Col
-                                width: parent.width
-                                spacing: 12
-                                visible: root.currentTab === 2
+                            Component {
+                                id: tab2Comp
+                                ColumnLayout {
+                                    width: parent ? parent.width : activeCol.width
+                                    spacing: 12
 
                                 // Live interactive GPU preview card
                                 Rectangle {
@@ -1895,16 +1926,17 @@ PanelWindow {
                                         onOptionChosen: function(v) { root.auroraFpsModeVal = v; }
                                     }
                                 }
+                                }
                             }
 
                             // =================================================
                             // TAB 3: MUSIC VISUALIZER
                             // =================================================
-                            ColumnLayout {
-                                id: tab3Col
-                                width: parent.width
-                                spacing: 12
-                                visible: root.currentTab === 3
+                            Component {
+                                id: tab3Comp
+                                ColumnLayout {
+                                    width: parent ? parent.width : activeCol.width
+                                    spacing: 12
 
                                 SettingsCard {
                                     titleText: "Overlay & Rendering Style"
@@ -2011,16 +2043,17 @@ PanelWindow {
                                         onToggledByUser: function(v) { root.bottomGlow60FpsVal = v; }
                                     }
                                 }
+                                }
                             }
 
                             // =================================================
                             // TAB 4: SYSTEM & APPS
                             // =================================================
-                            ColumnLayout {
-                                id: tab4Col
-                                width: parent.width
-                                spacing: 12
-                                visible: root.currentTab === 4
+                            Component {
+                                id: tab4Comp
+                                ColumnLayout {
+                                    width: parent ? parent.width : activeCol.width
+                                    spacing: 12
 
                                 SettingsCard {
                                     titleText: "Apps & Wallpapers Grid"
@@ -2146,6 +2179,7 @@ PanelWindow {
                                         from: 500; to: 5000; stepSize: 500; value: root.sysStatsIntervalVal
                                         onValueChangedByUser: function(v) { root.sysStatsIntervalVal = Math.round(v); }
                                     }
+                                }
                                 }
                             }
                         }

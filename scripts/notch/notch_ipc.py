@@ -20,6 +20,8 @@ Supported Commands:
     wifi            - Toggle Wi-Fi network selector drawer
     bluetooth       - Toggle Bluetooth device drawer
     bt              - Alias for bluetooth
+    power           - Toggle Power menu drawer
+    lock            - Lock screen via native QuickShell WlSessionLock
     settings        - Toggle Settings window
     settings:tab:<0-3> - Open Settings window directly to tab index (0..3)
     reload_settings - Reload notch preferences from disk

@@ -11,7 +11,6 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
-import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
@@ -292,7 +291,7 @@ FocusScope {
                         scale: (root.buttonAnims && cardMouse.pressed) ? 0.92 : ((root.buttonAnims && (isSelected || isHovered)) ? 1.04 : 1.0)
                         Behavior on scale { enabled: root.buttonAnims; SpringAnimation { spring: root.highlightSpringTension; damping: root.highlightSpringDamping } }
 
-                        // 1. Source Image (hidden offscreen)
+                        // 1. Source Image (native layer texture avoids Qt5Compat & preserves AspectCrop)
                         Image {
                             id: wallImg
                             anchors.fill: parent
@@ -302,22 +301,12 @@ FocusScope {
                             smooth: true
                             mipmap: true
                             visible: false
+                            layer.enabled: model.path !== "random" && status === Image.Ready
                             sourceSize.width: 256
                             sourceSize.height: 188
                         }
 
-                        // 2. Vector Mask Shape (Antialiased Squircle)
-                        Rectangle {
-                            id: wallMask
-                            anchors.fill: parent
-                            radius: Style.radiusLarge
-                            color: Style.background
-                            visible: false
-                            smooth: true
-                            antialiasing: true
-                        }
-
-                        // 3. Card Base Background
+                        // 2. Card Base Background
                         Rectangle {
                             anchors.fill: parent
                             radius: Style.radiusLarge
@@ -326,13 +315,16 @@ FocusScope {
                             antialiasing: true
                         }
 
-                        // 4. Alpha-Masked Wallpaper Image
-                        OpacityMask {
+                        // 3. SDF Rounded-Rect Masked Wallpaper Image (replaces Qt5Compat OpacityMask)
+                        ShaderEffect {
                             anchors.fill: parent
-                            source: wallImg
-                            maskSource: wallMask
-                            cached: true
+                            fragmentShader: Qt.resolvedUrl("../shaders/rounded_mask.frag.qsb")
+                            blending: true
                             visible: model.path !== "random" && wallImg.status === Image.Ready
+                            property variant source: wallImg
+                            property real u_width: width
+                            property real u_height: height
+                            property real u_radius: Style.radiusLarge
                         }
 
                         // 5. Random Wallpaper Delegate Style

@@ -10,7 +10,6 @@
  */
 
 import QtQuick
-import Qt5Compat.GraphicalEffects
 import "../theme"
 import "../theme/Icons.js" as Icons
 
@@ -50,17 +49,20 @@ Item {
         visible: false
     }
 
-    ColorOverlay {
+    ShaderEffect {
         id: colorOverlay
-        anchors.fill: img
-        source: img
-        color: root.color
-        cached: false
-        smooth: true
-        antialiasing: true
+        // Match Image's exact PreserveAspectFit painted rect (zero FBO, zero squishing of non-square SVGs!)
+        anchors.centerIn: img
+        width: img.paintedWidth > 0 ? img.paintedWidth : img.width
+        height: img.paintedHeight > 0 ? img.paintedHeight : img.height
+        fragmentShader: Qt.resolvedUrl("../shaders/icon_tint.frag.qsb")
+        blending: true
         visible: name !== "" && img.status === Image.Ready
 
-        Behavior on color {
+        property variant source: img
+        property color u_color: root.color
+
+        Behavior on u_color {
             enabled: root.animateColor
             ColorAnimation { duration: 150; easing.type: Easing.OutQuad }
         }
