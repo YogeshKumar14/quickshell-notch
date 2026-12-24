@@ -373,6 +373,7 @@ Item {
         (td / "theme" / "qmldir").write_text("singleton Style 1.0 Style.qml\n", encoding="utf-8")
         (td / "components").symlink_to(COMPONENTS_DIR)
         (td / "assets").symlink_to(BASE_DIR / "assets")
+        (td / "shaders").symlink_to(BASE_DIR / "shaders")
 
         test_qml = td / "tst_osd_overlay.qml"
         test_qml.write_text(qml_test_src, encoding="utf-8")
@@ -562,7 +563,7 @@ Scope {
 """
     with tempfile.TemporaryDirectory() as tmpdir:
         td = Path(tmpdir)
-        for sub in ("components", "theme", "assets", "scripts"):
+        for sub in ("components", "theme", "assets", "scripts", "shaders"):
             (td / sub).symlink_to(BASE_DIR / sub)
         harness = td / "harness.qml"
         harness.write_text(harness_qml, encoding="utf-8")
@@ -645,7 +646,7 @@ Item {
     function findColorOverlay(m3Icon) {
         var kids = m3Icon.children || [];
         for (var i = 0; i < kids.length; i++) {
-            if (kids[i].hasOwnProperty("cached") && kids[i].hasOwnProperty("source") && kids[i].hasOwnProperty("color")) {
+            if (kids[i].hasOwnProperty("u_color") && kids[i].hasOwnProperty("source")) {
                 return kids[i];
             }
         }
@@ -693,8 +694,8 @@ Item {
             parentOsdColor = Style.warningYellow;
             wait(250);
 
-            verify(colorDiff(briOverlay.color, Style.warningYellow) < 0.01,
-                   "Expected settled brightness icon yellow, got " + briOverlay.color);
+            verify(colorDiff(briOverlay.u_color, Style.warningYellow) < 0.01,
+                   "Expected settled brightness icon yellow, got " + briOverlay.u_color);
             verify(colorDiff(barFill.color, Style.warningYellow) < 0.01,
                    "Expected settled brightness bar yellow, got " + barFill.color);
 
@@ -709,13 +710,13 @@ Item {
                 compare(volIcon.visible, true);
                 compare(volOverlay.visible, true);
                 compare(volIcon.rotation, 0);
-                verify(colorDiff(volOverlay.color, barFill.color) < 0.01,
-                       "At t=" + t + "ms, icon color " + volOverlay.color + " lagged behind bar " + barFill.color);
+                verify(colorDiff(volOverlay.u_color, barFill.color) < 0.01,
+                       "At t=" + t + "ms, icon color " + volOverlay.u_color + " lagged behind bar " + barFill.color);
                 if (t < 200) wait(25);
             }
 
-            verify(colorDiff(volOverlay.color, Style.accent) < 0.02,
-                   "By 200ms speaker icon must settle to Style.accent, got " + volOverlay.color);
+            verify(colorDiff(volOverlay.u_color, Style.accent) < 0.02,
+                   "By 200ms speaker icon must settle to Style.accent, got " + volOverlay.u_color);
             verify(colorDiff(barFill.color, Style.accent) < 0.02,
                    "By 200ms progress bar must settle to Style.accent, got " + barFill.color);
         }
@@ -744,11 +745,11 @@ Item {
 
             compare(volOverlay.visible, true);
             for (var t = 0; t <= 200; t += 40) {
-                verify(colorDiff(volOverlay.color, barFill.color) < 0.01,
-                       "volume_down icon color " + volOverlay.color + " diverged from bar " + barFill.color);
+                verify(colorDiff(volOverlay.u_color, barFill.color) < 0.01,
+                       "volume_down icon color " + volOverlay.u_color + " diverged from bar " + barFill.color);
                 if (t < 200) wait(40);
             }
-            verify(colorDiff(volOverlay.color, Style.accent) < 0.02);
+            verify(colorDiff(volOverlay.u_color, Style.accent) < 0.02);
 
             // Switch back to brightness then to volume_off (0%)
             osd.osdType = "brightness";
@@ -765,8 +766,8 @@ Item {
             parentOsdColor = Style.accent;
             compare(volOverlay.visible, true);
             wait(200);
-            verify(colorDiff(volOverlay.color, Style.accent) < 0.02,
-                   "volume_off icon failed to settle by 200ms: " + volOverlay.color);
+            verify(colorDiff(volOverlay.u_color, Style.accent) < 0.02,
+                   "volume_off icon failed to settle by 200ms: " + volOverlay.u_color);
         }
 
         function test_03_brightness_to_volume_boost_and_reverse_transition() {
@@ -792,8 +793,8 @@ Item {
             parentOsdColor = Style.accent;
             wait(200);
 
-            verify(colorDiff(volOverlay.color, Style.accent) < 0.02,
-                   "Boost speaker icon stuck in yellow instead of Style.accent: " + volOverlay.color);
+            verify(colorDiff(volOverlay.u_color, Style.accent) < 0.02,
+                   "Boost speaker icon stuck in yellow instead of Style.accent: " + volOverlay.u_color);
             verify(colorDiff(barFill.color, Style.warning) < 0.02,
                    "Boost progress bar should show Style.warning, got " + barFill.color);
 
@@ -807,27 +808,27 @@ Item {
             parentOsdColor = Style.warningYellow;
 
             for (var t = 0; t <= 200; t += 40) {
-                verify(colorDiff(briOverlay.color, barFill.color) < 0.01,
-                       "Reverse transition: sun icon " + briOverlay.color + " diverged from bar " + barFill.color);
+                verify(colorDiff(briOverlay.u_color, barFill.color) < 0.01,
+                       "Reverse transition: sun icon " + briOverlay.u_color + " diverged from bar " + barFill.color);
                 if (t < 200) wait(40);
             }
-            verify(colorDiff(briOverlay.color, Style.warningYellow) < 0.02);
+            verify(colorDiff(briOverlay.u_color, Style.warningYellow) < 0.02);
         }
 
         function test_04_standalone_m3icon_still_animates_color_by_default() {
             var overlay = findColorOverlay(standaloneIcon);
             verify(overlay !== null);
             compare(standaloneIcon.animateColor, true);
-            verify(colorDiff(overlay.color, Style.warningYellow) < 0.01);
+            verify(colorDiff(overlay.u_color, Style.warningYellow) < 0.01);
 
             standaloneIcon.color = Style.accent;
             wait(40);
             // Mid-150ms animation: should still be transitioning, not snapped
-            verify(colorDiff(overlay.color, Style.accent) > 0.05 && colorDiff(overlay.color, Style.warningYellow) > 0.05,
-                   "Default M3Icon should still smoothly animate color, got " + overlay.color);
+            verify(colorDiff(overlay.u_color, Style.accent) > 0.05 && colorDiff(overlay.u_color, Style.warningYellow) > 0.05,
+                   "Default M3Icon should still smoothly animate color, got " + overlay.u_color);
             wait(160);
-            verify(colorDiff(overlay.color, Style.accent) < 0.02,
-                   "Default M3Icon failed to complete color animation: " + overlay.color);
+            verify(colorDiff(overlay.u_color, Style.accent) < 0.02,
+                   "Default M3Icon failed to complete color animation: " + overlay.u_color);
         }
     }
 }
@@ -840,6 +841,7 @@ Item {
         (td / "theme" / "qmldir").write_text("singleton Style 1.0 Style.qml\n", encoding="utf-8")
         (td / "components").symlink_to(COMPONENTS_DIR)
         (td / "assets").symlink_to(BASE_DIR / "assets")
+        (td / "shaders").symlink_to(BASE_DIR / "shaders")
 
         test_qml = td / "tst_osd_color_sync.qml"
         test_qml.write_text(qml_test_src, encoding="utf-8")
@@ -909,7 +911,7 @@ Scope {
     function findColorOverlay(m3Icon) {
         var kids = m3Icon.children || [];
         for (var i = 0; i < kids.length; i++) {
-            if (kids[i].hasOwnProperty("cached") && kids[i].hasOwnProperty("source") && kids[i].hasOwnProperty("color")) {
+            if (kids[i].hasOwnProperty("u_color") && kids[i].hasOwnProperty("source")) {
                 return kids[i];
             }
         }
@@ -962,8 +964,8 @@ Scope {
             if (phase === 0) {
                 tn.showOsd("brightness", 75);
                 // Opening from hidden must snap immediately to banana yellow without flashing accent
-                if (colorDiff(briOverlay.color, Style.warningYellow) > 0.01) {
-                    console.log("TEST_FAIL: fresh brightness did not start at warningYellow:", briOverlay.color);
+                if (colorDiff(briOverlay.u_color, Style.warningYellow) > 0.01) {
+                    console.log("TEST_FAIL: fresh brightness did not start at warningYellow:", briOverlay.u_color);
                     Qt.exit(5);
                     return;
                 }
@@ -979,8 +981,8 @@ Scope {
                         Qt.exit(6);
                         return;
                     }
-                    if (colorDiff(volOverlay.color, barFill.color) > 0.01) {
-                        console.log("TEST_FAIL: t=0 volume icon diverged from bar:", volOverlay.color, barFill.color);
+                    if (colorDiff(volOverlay.u_color, barFill.color) > 0.01) {
+                        console.log("TEST_FAIL: t=0 volume icon diverged from bar:", volOverlay.u_color, barFill.color);
                         Qt.exit(7);
                         return;
                     }
@@ -989,8 +991,8 @@ Scope {
                 }
             } else if (phase === 2) {
                 elapsedAfterVol += 25;
-                if (colorDiff(volOverlay.color, barFill.color) > 0.01) {
-                    console.log("TEST_FAIL: t=" + elapsedAfterVol + "ms speaker icon lagged behind bar:", volOverlay.color, barFill.color);
+                if (colorDiff(volOverlay.u_color, barFill.color) > 0.01) {
+                    console.log("TEST_FAIL: t=" + elapsedAfterVol + "ms speaker icon lagged behind bar:", volOverlay.u_color, barFill.color);
                     Qt.exit(8);
                     return;
                 }
@@ -1000,8 +1002,8 @@ Scope {
                     return;
                 }
                 if (elapsedAfterVol >= 200) {
-                    if (colorDiff(volOverlay.color, Style.accent) > 0.02 || colorDiff(barFill.color, Style.accent) > 0.02) {
-                        console.log("TEST_FAIL: at 200ms icon or bar failed to reach Style.accent:", volOverlay.color, barFill.color, Style.accent);
+                    if (colorDiff(volOverlay.u_color, Style.accent) > 0.02 || colorDiff(barFill.color, Style.accent) > 0.02) {
+                        console.log("TEST_FAIL: at 200ms icon or bar failed to reach Style.accent:", volOverlay.u_color, barFill.color, Style.accent);
                         Qt.exit(10);
                         return;
                     }
@@ -1015,8 +1017,8 @@ Scope {
                 elapsedAfterVol += 25;
                 if (!osd.visible) {
                     tn.showOsd("volume", 64);
-                    if (colorDiff(volOverlay.color, Style.accent) > 0.01 || colorDiff(barFill.color, Style.accent) > 0.01) {
-                        console.log("TEST_FAIL: fresh volume after hidden brightness bled stale color:", volOverlay.color, barFill.color);
+                    if (colorDiff(volOverlay.u_color, Style.accent) > 0.01 || colorDiff(barFill.color, Style.accent) > 0.01) {
+                        console.log("TEST_FAIL: fresh volume after hidden brightness bled stale color:", volOverlay.u_color, barFill.color);
                         Qt.exit(11);
                         return;
                     }
@@ -1032,8 +1034,8 @@ Scope {
                 elapsedAfterVol += 25;
                 if (elapsedAfterVol >= 200) {
                     tn.showOsd("volume", 130);
-                    if (volIcon.rotation !== 0 || colorDiff(volOverlay.color, tn.osdColor) > 0.01) {
-                        console.log("TEST_FAIL: boost t=0 icon rotation or color desync:", volIcon.rotation, volOverlay.color, tn.osdColor);
+                    if (volIcon.rotation !== 0 || colorDiff(volOverlay.u_color, tn.osdColor) > 0.01) {
+                        console.log("TEST_FAIL: boost t=0 icon rotation or color desync:", volIcon.rotation, volOverlay.u_color, tn.osdColor);
                         Qt.exit(13);
                         return;
                     }
@@ -1042,21 +1044,21 @@ Scope {
                 }
             } else if (phase === 5) {
                 elapsedAfterVol += 25;
-                if (volIcon.rotation !== 0 || colorDiff(volOverlay.color, tn.osdColor) > 0.01) {
-                    console.log("TEST_FAIL: boost t=" + elapsedAfterVol + "ms icon desynced:", volIcon.rotation, volOverlay.color, tn.osdColor);
+                if (volIcon.rotation !== 0 || colorDiff(volOverlay.u_color, tn.osdColor) > 0.01) {
+                    console.log("TEST_FAIL: boost t=" + elapsedAfterVol + "ms icon desynced:", volIcon.rotation, volOverlay.u_color, tn.osdColor);
                     Qt.exit(14);
                     return;
                 }
                 if (elapsedAfterVol >= 200) {
-                    if (colorDiff(volOverlay.color, Style.accent) > 0.02 || colorDiff(barFill.color, Style.warning) > 0.02) {
-                        console.log("TEST_FAIL: boost settled color wrong:", volOverlay.color, barFill.color);
+                    if (colorDiff(volOverlay.u_color, Style.accent) > 0.02 || colorDiff(barFill.color, Style.warning) > 0.02) {
+                        console.log("TEST_FAIL: boost settled color wrong:", volOverlay.u_color, barFill.color);
                         Qt.exit(15);
                         return;
                     }
                     // Phase 6: immediate boost (130) -> brightness (75) must not flash warning orange
                     tn.showOsd("brightness", 75);
-                    if (colorDiff(barFill.color, briOverlay.color) > 0.01 || colorDiff(barFill.color, Style.warning) < 0.05) {
-                        console.log("TEST_FAIL: immediate boost->brightness bar flashed warning or diverged:", barFill.color, briOverlay.color);
+                    if (colorDiff(barFill.color, briOverlay.u_color) > 0.01 || colorDiff(barFill.color, Style.warning) < 0.05) {
+                        console.log("TEST_FAIL: immediate boost->brightness bar flashed warning or diverged:", barFill.color, briOverlay.u_color);
                         Qt.exit(16);
                         return;
                     }
@@ -1065,14 +1067,14 @@ Scope {
                 }
             } else if (phase === 6) {
                 elapsedAfterVol += 25;
-                if (colorDiff(briOverlay.color, barFill.color) > 0.01) {
-                    console.log("TEST_FAIL: boost->brightness color diverged:", briOverlay.color, barFill.color);
+                if (colorDiff(briOverlay.u_color, barFill.color) > 0.01) {
+                    console.log("TEST_FAIL: boost->brightness color diverged:", briOverlay.u_color, barFill.color);
                     Qt.exit(17);
                     return;
                 }
                 if (elapsedAfterVol >= 200) {
-                    if (colorDiff(briOverlay.color, Style.warningYellow) > 0.02 || colorDiff(barFill.color, Style.warningYellow) > 0.02) {
-                        console.log("TEST_FAIL: boost->brightness failed to settle yellow:", briOverlay.color, barFill.color);
+                    if (colorDiff(briOverlay.u_color, Style.warningYellow) > 0.02 || colorDiff(barFill.color, Style.warningYellow) > 0.02) {
+                        console.log("TEST_FAIL: boost->brightness failed to settle yellow:", briOverlay.u_color, barFill.color);
                         Qt.exit(18);
                         return;
                     }
@@ -1086,8 +1088,8 @@ Scope {
                 elapsedAfterVol += 25;
                 if (!osd.visible) {
                     tn.showOsd("brightness", 75);
-                    if (Math.abs(osd.animatedOsdValue - 75) > 0.5 || colorDiff(barFill.color, Style.warningYellow) > 0.01 || colorDiff(briOverlay.color, Style.warningYellow) > 0.01) {
-                        console.log("TEST_FAIL: fresh brightness after closed boost carried stale state:", osd.animatedOsdValue, barFill.color, briOverlay.color);
+                    if (Math.abs(osd.animatedOsdValue - 75) > 0.5 || colorDiff(barFill.color, Style.warningYellow) > 0.01 || colorDiff(briOverlay.u_color, Style.warningYellow) > 0.01) {
+                        console.log("TEST_FAIL: fresh brightness after closed boost carried stale state:", osd.animatedOsdValue, barFill.color, briOverlay.u_color);
                         Qt.exit(19);
                         return;
                     }
@@ -1117,8 +1119,8 @@ Scope {
                         return;
                     }
                     tn.showOsd("volume", 64);
-                    if (volIcon.rotation !== 0 || colorDiff(volOverlay.color, barFill.color) > 0.01) {
-                        console.log("TEST_FAIL: fade-interrupt volume icon diverged:", volIcon.rotation, volOverlay.color, barFill.color);
+                    if (volIcon.rotation !== 0 || colorDiff(volOverlay.u_color, barFill.color) > 0.01) {
+                        console.log("TEST_FAIL: fade-interrupt volume icon diverged:", volIcon.rotation, volOverlay.u_color, barFill.color);
                         Qt.exit(21);
                         return;
                     }
@@ -1127,14 +1129,14 @@ Scope {
                 }
             } else if (phase === 10) {
                 elapsedAfterVol += 25;
-                if (volIcon.rotation !== 0 || colorDiff(volOverlay.color, barFill.color) > 0.01) {
-                    console.log("TEST_FAIL: fade-interrupt volume diverged at " + elapsedAfterVol + "ms:", volOverlay.color, barFill.color);
+                if (volIcon.rotation !== 0 || colorDiff(volOverlay.u_color, barFill.color) > 0.01) {
+                    console.log("TEST_FAIL: fade-interrupt volume diverged at " + elapsedAfterVol + "ms:", volOverlay.u_color, barFill.color);
                     Qt.exit(22);
                     return;
                 }
                 if (elapsedAfterVol >= 200) {
-                    if (colorDiff(volOverlay.color, Style.accent) > 0.02 || colorDiff(barFill.color, Style.accent) > 0.02) {
-                        console.log("TEST_FAIL: fade-interrupt volume failed to settle:", volOverlay.color, barFill.color);
+                    if (colorDiff(volOverlay.u_color, Style.accent) > 0.02 || colorDiff(barFill.color, Style.accent) > 0.02) {
+                        console.log("TEST_FAIL: fade-interrupt volume failed to settle:", volOverlay.u_color, barFill.color);
                         Qt.exit(23);
                         return;
                     }
@@ -1148,7 +1150,7 @@ Scope {
 """
     with tempfile.TemporaryDirectory() as tmpdir:
         td = Path(tmpdir)
-        for sub in ("components", "theme", "assets", "scripts"):
+        for sub in ("components", "theme", "assets", "scripts", "shaders"):
             (td / sub).symlink_to(BASE_DIR / sub)
         harness = td / "harness.qml"
         harness.write_text(harness_qml, encoding="utf-8")
@@ -1180,6 +1182,7 @@ def test_osd_overlay_wayland_rendered_pixel_parity():
         (td / "theme" / "qmldir").write_text("singleton Style 1.0 Style.qml\n", encoding="utf-8")
         (td / "components").symlink_to(COMPONENTS_DIR)
         (td / "assets").symlink_to(BASE_DIR / "assets")
+        (td / "shaders").symlink_to(BASE_DIR / "shaders")
         frames_dir = td / "frames"
         frames_dir.mkdir()
 

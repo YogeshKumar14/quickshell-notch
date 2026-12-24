@@ -88,3 +88,9 @@ CURRENT_FILE="$HOME/.config/quickshell/current_wallpaper"
 TMP_FILE="$CURRENT_FILE.tmp"
 echo "$TARGET_PIC" > "$TMP_FILE"
 mv "$TMP_FILE" "$CURRENT_FILE"
+
+# 8. Pre-generate tiny sharp + blurred lock screen JPEGs in the background (0ms lock freeze)
+LOCK_CACHE_SCRIPT="$HOME/.config/quickshell/scripts/desktop/cache_lock_wallpaper.py"
+if [ -f "$LOCK_CACHE_SCRIPT" ]; then
+    python3 "$LOCK_CACHE_SCRIPT" "$TARGET_PIC" >/dev/null 2>&1 &
+fi

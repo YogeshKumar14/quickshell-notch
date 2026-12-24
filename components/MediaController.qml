@@ -9,7 +9,6 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
-import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
@@ -535,22 +534,10 @@ Item {
                     smooth: true
                     mipmap: true
                     antialiasing: true
+                    layer.enabled: source.toString() !== "" && status === Image.Ready
                 }
 
-                // 2. Vector Mask Shape (Antialiased Squircle)
-                Rectangle {
-                    id: albumArtMask
-                    anchors.fill: parent
-                    radius: albumArtBox.albumRadius
-                    color: Style.background
-                    visible: false
-                    smooth: true
-                    antialiasing: true
-
-                    Behavior on radius { NumberAnimation { duration: 180; easing.type: Easing.OutQuad } }
-                }
-
-                // 3. Fallback Placeholder if no artwork
+                // 2. Fallback Placeholder if no artwork
                 Rectangle {
                     id: albumArtFallback
                     anchors.fill: parent
@@ -581,12 +568,17 @@ Item {
                     }
                 }
 
-                // 4. Alpha-Masked Squircle Artwork
-                OpacityMask {
+                // 3. SDF Rounded-Rect Masked Squircle Artwork (replaces Qt5Compat OpacityMask)
+                ShaderEffect {
                     anchors.fill: parent
-                    source: albumArtImg
-                    maskSource: albumArtMask
+                    fragmentShader: Qt.resolvedUrl("../shaders/rounded_mask.frag.qsb")
+                    blending: true
                     visible: albumArtImg.source.toString() !== "" && albumArtImg.status === Image.Ready
+                    property variant source: albumArtImg
+                    property real u_width: width
+                    property real u_height: height
+                    property real u_radius: albumArtBox.albumRadius
+                    Behavior on u_radius { NumberAnimation { duration: 180; easing.type: Easing.OutQuad } }
                 }
 
                 // 5. Crisp Structural Border Overlay

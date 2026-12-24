@@ -9,7 +9,6 @@
 
 import QtQuick
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
 import Quickshell.Hyprland
 import "../theme"
 
@@ -311,7 +310,7 @@ Item {
 
                 readonly property real albumRadius: Math.max(4, Math.round(width * ((Style.bottomRadius > 0 ? Style.bottomRadius : Style.radiusLarge) / 78.0)))
 
-                // 1. Source Image (hidden offscreen)
+                // 1. Source Image (native layer texture avoids Qt5Compat & preserves AspectCrop)
                 Image {
                     id: compactArtImg
                     anchors.fill: parent
@@ -319,6 +318,7 @@ Item {
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     visible: false
+                    layer.enabled: source.toString() !== "" && status === Image.Ready
                     sourceSize.width: 64
                     sourceSize.height: 64
                     smooth: true
@@ -326,20 +326,7 @@ Item {
                     antialiasing: true
                 }
 
-                // 2. Vector Mask Shape (Antialiased Squircle)
-                Rectangle {
-                    id: compactArtMask
-                    anchors.fill: parent
-                    radius: compactArtBox.albumRadius
-                    color: Style.background
-                    visible: false
-                    smooth: true
-                    antialiasing: true
-
-                    Behavior on radius { NumberAnimation { duration: 180; easing.type: Easing.OutQuad } }
-                }
-
-                // 3. Fallback Placeholder Icon
+                // 2. Fallback Placeholder Icon
                 Rectangle {
                     id: compactArtFallback
                     anchors.fill: parent
@@ -361,12 +348,17 @@ Item {
                     }
                 }
 
-                // 4. Alpha-Masked Squircle Artwork
-                OpacityMask {
+                // 3. SDF Rounded-Rect Masked Squircle Artwork (replaces Qt5Compat OpacityMask)
+                ShaderEffect {
                     anchors.fill: parent
-                    source: compactArtImg
-                    maskSource: compactArtMask
+                    fragmentShader: Qt.resolvedUrl("../shaders/rounded_mask.frag.qsb")
+                    blending: true
                     visible: compactArtImg.source.toString() !== "" && compactArtImg.status === Image.Ready
+                    property variant source: compactArtImg
+                    property real u_width: width
+                    property real u_height: height
+                    property real u_radius: compactArtBox.albumRadius
+                    Behavior on u_radius { NumberAnimation { duration: 180; easing.type: Easing.OutQuad } }
                 }
 
                 // 5. Crisp Structural Border Overlay
@@ -383,7 +375,7 @@ Item {
                 }
             }
 
-            // Style 1: BARS (Clean Baseline Anchored + Independent Organic Physics)
+            // Style 1: BARS (30 Hz direct organic inertia — zero 60 FPS SpringAnimation engine overhead!)
             Item {
                 id: barContainer
                 anchors.verticalCenter: parent.verticalCenter
@@ -392,42 +384,59 @@ Item {
                 property int barCount: Math.max(8, root.visualizerBarCount)
                 property real barSpacing: barCount > 16 ? 1.5 : (barCount > 12 ? 2.0 : 2.5)
                 property real barW: barCount > 16 ? 2.5 : (barCount > 12 ? 3.0 : 3.5)
+                property var _smoothed: []
 
                 implicitWidth: Math.round(barCount * barW + (barCount - 1) * barSpacing)
                 implicitHeight: root.visualizerHeight
                 width: implicitWidth
                 height: implicitHeight
 
+                function _applyFrame(frame) {
+                    if (!root.showVisualizer || root.visualizerStyle !== "bars") return;
+                    var n = barContainer.barCount;
+                    var maxH = root.visualizerHeight;
+                    var minH = Math.max(2.5, maxH * 0.12);
+                    var sm = barContainer._smoothed;
+                    if (!sm || sm.length !== n) {
+                        sm = [];
+                        for (var k = 0; k < n; k++) sm.push(minH);
+                        barContainer._smoothed = sm;
+                    }
+                    var denom = Math.max(1, n - 1);
+                    for (var i = 0; i < n; i++) {
+                        var raw = (frame && i < frame.length) ? Number(frame[i]) : 0;
+                        var clean = (isNaN(raw) || raw < 6) ? 0 : raw;
+                        var target = Math.max(minH, Math.min(maxH, minH + (clean / 100.0) * (maxH - minH)));
+                        // Bass has heavier inertia; treble snaps faster (matches original SpringAnimation curve)
+                        var frac = i / denom;
+                        var alpha = target > sm[i] ? (0.48 + frac * 0.22) : (0.28 + frac * 0.16);
+                        var next = sm[i] + (target - sm[i]) * alpha;
+                        if (Math.abs(next - target) < 0.2) next = target;
+                        sm[i] = next;
+                        var item = barRepeater.itemAt(i);
+                        if (item) item.height = Math.round(next * 2) * 0.5;
+                    }
+                }
+
+                Connections {
+                    target: root
+                    function onVisualizerFrameChanged() { barContainer._applyFrame(root.visualizerFrame); }
+                    function onShowVisualizerChanged() { if (root.showVisualizer) barContainer._applyFrame(root.visualizerFrame); }
+                }
+
                 Repeater {
+                    id: barRepeater
                     model: barContainer.barCount
 
                     Rectangle {
-                        id: visBar
                         width: barContainer.barW
                         x: Math.round(index * (barContainer.barW + barContainer.barSpacing))
                         anchors.bottom: parent.bottom
-
-                        property real rawVal: (root.visualizerFrame && index < root.visualizerFrame.length) ? root.visualizerFrame[index] : 0
-                        // Apply epsilon deadband (< 6% treated as 0 to eliminate floor noise)
-                        property real cleanVal: rawVal < 6 ? 0 : rawVal
-                        property real minH: Math.max(2.5, root.visualizerHeight * 0.12)
-                        property real targetH: Math.max(minH, Math.min(root.visualizerHeight, Math.round(minH + (cleanVal / 100.0) * (root.visualizerHeight - minH))))
-
-                        height: targetH
+                        height: Math.max(2.5, root.visualizerHeight * 0.12)
                         radius: width / 2
                         color: Style.accent
                         smooth: true
                         antialiasing: true
-
-                        // Independent organic physics per bar:
-                        // Bass has more acoustic inertia and damping; treble has snappier bounce
-                        Behavior on height {
-                            SpringAnimation {
-                                spring: 5.2 + (index / Math.max(1, barContainer.barCount - 1)) * 2.2
-                                damping: 0.64 - (index / Math.max(1, barContainer.barCount - 1)) * 0.16
-                                epsilon: 0.15
-                            }
-                        }
                     }
                 }
             }

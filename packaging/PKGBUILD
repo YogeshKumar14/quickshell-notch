@@ -1,6 +1,6 @@
 # Maintainer: Yogesh Kumar <yogesh@example.com>
 pkgname=quickshell-notch
-pkgver=2.9.0
+pkgver=2.10.0
 pkgrel=1
 pkgdesc="Apple-inspired dynamic top notch status bar and control center for Hyprland built with QuickShell"
 arch=('any')
@@ -30,7 +30,6 @@ depends=(
     'python-dbus'
     'python-gobject'
     'python-requests'
-    'qt6-5compat'
     'qt6-svg'
     'fontconfig'
     'ttf-jetbrains-mono-nerd'

@@ -181,7 +181,6 @@ sudo pacman -S --needed \
   python-dbus \
   python-gobject \
   python-requests \
-  qt6-5compat \
   qt6-svg \
   fontconfig \
   ttf-jetbrains-mono-nerd
@@ -210,7 +209,6 @@ yay -S --needed quickshell matugen awww
 | `python-requests` | Vector icon asset download helper |
 | `networkmanager` + `bluez-utils` | `nmcli` / `bluetoothctl` network and Bluetooth drawers |
 | `swaync` | Notification backend helper (QuickShell hosts notification server directly) |
-| `qt6-5compat` | Provides `Qt5Compat.GraphicalEffects` for image blending and squircle masking |
 | `qt6-svg` | Vector SVG icon rendering |
 | `qt6-shadertools` *(optional)* | Provides `qsb` to recompile `shaders/notch_aurora.frag` if customized (precompiled `.qsb` is included) |
 | SF Pro & SF Mono Fonts | macOS system typography (automatically registered by `install.sh`) |

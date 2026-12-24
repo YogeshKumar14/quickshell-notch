@@ -93,6 +93,7 @@ Scope {
             anchors.fill: parent
             notifModel: notifHistoryModel
             onOpenFullSettings: {
+                settingsUnloadTimer.stop();
                 if (!settingsLoader.active) {
                     settingsLoader.active = true;
                 } else if (settingsLoader.item) {
@@ -110,6 +111,7 @@ Scope {
         glowOpacity: notchComp.bottomGlowOpacityVal
         glowSensitivity: notchComp.bottomGlowSensitivityVal
         glow60Fps: notchComp.bottomGlow60FpsVal
+        suppressed: lockScreen.isLockBusy
         isAudioActive: notchComp.isAudioActive
         visualizerBars: notchComp.visualizerBars
         audioEnergy: notchComp.auroraAudioLevel
@@ -117,6 +119,28 @@ Scope {
         colorDark: notchComp.auroraColorDark
         colorMid: notchComp.auroraColorMid
         colorBright: notchComp.auroraColorBright
+    }
+
+    // Native Wayland Lock Screen (WlSessionLock + PAM, zero cost while unlocked)
+    LockScreen {
+        id: lockScreen
+        bottomGlowVisible: bottomGlowWindow.visible
+        colorDark: notchComp.auroraColorDark
+        colorMid: notchComp.auroraColorMid
+        colorBright: notchComp.auroraColorBright
+        clockFormat: notchComp.clockFormatVal
+        batteryLevel: notchComp.batteryLevel
+        batteryStatus: notchComp.batteryStatus
+        wifiPower: notchComp.wifiPower
+        btPower: notchComp.btPower
+        notifCount: notchComp.notifCount
+        isPlaying: notchComp.isPlaying
+        trackTitle: notchComp.trackTitle
+        trackArtist: notchComp.trackArtist
+        trackArtUrl: (notchComp.activePlayer && notchComp.activePlayer.trackArtUrl) ? notchComp.activePlayer.trackArtUrl : ""
+        visualizerBars: notchComp.visualizerBars
+        audioEnergy: notchComp.auroraAudioLevel
+        beatLevel: notchComp.auroraBeatLevel
     }
 
     HyprlandFocusGrab {
@@ -180,6 +204,11 @@ Scope {
                             notchComp.toggleBluetoothMenu();
                         } else if (cmd === "power") {
                             notchComp.togglePowerMenu();
+                        } else if (cmd === "lock") {
+                            notchComp.dismissOsd();
+                            notchComp.isExpanded = false;
+                            notchComp.closeAllDrawers("");
+                            lockScreen.lock();
                         } else if (cmd === "toggle") {
                             notchComp.dismissOsd();
                             notchComp.isExpanded = !notchComp.isExpanded;
@@ -206,10 +235,10 @@ Scope {
         }
     }
 
-    // iOS-Style Hyprland Settings Window (Lazy-loaded on open, unloaded after close)
+    // iOS-Style Hyprland Settings Window (Lazy-loaded on open, kept warm briefly, then unloaded)
     Timer {
         id: settingsUnloadTimer
-        interval: 260
+        interval: 15000
         repeat: false
         onTriggered: {
             if (settingsLoader.item && !settingsLoader.item.isOpen) {
@@ -229,11 +258,11 @@ Scope {
                 else settingsUnloadTimer.restart();
             }
             Component.onCompleted: {
-                settingsWin.isOpen = true;
                 if (settingsLoader.targetTab >= 0) {
                     settingsWin.currentTab = settingsLoader.targetTab;
                     settingsLoader.targetTab = -1;
                 }
+                settingsWin.isOpen = true;
             }
         }
     }
