@@ -1,6 +1,6 @@
 # QuickShell Top Notch
 
-[![Release](https://img.shields.io/badge/release-v2.8.0-blue.svg?style=flat-square)](https://github.com/YogeshKumar14/quickshell-notch/releases)
+[![Release](https://img.shields.io/badge/release-v2.10.0-blue.svg?style=flat-square)](https://github.com/YogeshKumar14/quickshell-notch/releases)
 [![License](https://img.shields.io/badge/license-MIT-green.svg?style=flat-square)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-106%20passed-brightgreen.svg?style=flat-square)](tests/)
 [![E2E Tests](https://img.shields.io/badge/e2e-59%20passed-brightgreen.svg?style=flat-square)](scripts/core/e2e_test_suite.py)
@@ -54,12 +54,14 @@ Top Notch morphs fluidly between a compact top-center pill and an expanded dashb
 - **Wallpaper Selector (Tab 2)**: Thumbnail grid powered by `awww` that switches wallpapers and updates your system color palette automatically.
 - **Hardware Stats (Tab 3)**: Live CPU, RAM, Network, and Disk monitoring read directly from the kernel with minimal overhead, pausing automatically when hidden.
 - **Live Audio Visualizer**: CAVA-powered reactive spectrum in the compact pill with three styles (`Bars`, `Wave`, `Pulsar`) that sleeps when idle.
-- **Quick Drawers & OSD**: Built-in drawers for PipeWire audio routing, Wi-Fi, Bluetooth, notifications, and power actions — plus compact volume and brightness popups.
+- **Bottom Waveform Visualizer**: Full-width, click-through cyberpunk dual-neon waveform along the bottom edge synced to your wallpaper colors, with contrast scrim, 30/60 FPS toggle, silence sleep, and smooth fade-out/in across lock and unlock.
+- **Native Wayland Lock Screen (`SUPER + L`)**: Bouncy stacked clock digits (`Fredoka`), blurred wallpaper with auto-contrast colors, morphing password shapes, live 4-bar equalizer, Caps Lock warning, 2-click power controls, and instant pre-cached wallpaper transitions.
+- **Quick Drawers & OSD**: Built-in drawers for PipeWire audio routing, Wi-Fi, Bluetooth, notifications, and power actions (including instant Lock) — plus smooth volume/brightness popups and centered rotating spinners.
 - **Workspace Indicator**: Shows active and occupied Hyprland workspaces on the compact pill; click a dot to switch.
 - **Battery Indicator**: Clean capsule icon with live percentage, charging indicator, and color-coded status tiers.
-- **Revamped Settings Window**: 5-page control center (`Hyprland`, `Notch`, `Aurora`, `Visualizer`, `System & Apps`) featuring a live Aurora preview, quick presets, custom colors, and instant apply without restarting.
+- **Revamped Settings Window**: 5-page control center (`Hyprland`, `Notch`, `Aurora`, `Visualizer`, `System & Apps`) with lazy-loaded tabs, a live 30 FPS Aurora preview, quick presets, custom colors, bottom waveform controls, and instant apply without restarting.
 - **Pure Lua Hyprland Config**: Persists window gaps, borders, blur, shadows, and input settings directly to `~/.config/hypr/quickshell_hypr.lua`.
-- **Lightweight by Design**: Native file reads for system stats, battery, and brightness, adaptive animation pacing, and direct IPC commands for keybinds.
+- **Lightweight by Design**: Native file reads for system stats/battery/brightness, zero `Qt5Compat` dependency (custom icon-tint and rounded-mask shaders), lazy-loaded drawers and Settings tabs, adaptive animation pacing, and direct IPC commands for keybinds.
 - **Automated Testing**: 106 pytest checks covering core subsystems, media seeking, OSD/theme parity, and live integration.
 
 ---
@@ -111,7 +113,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/YogeshKumar14/quickshell-not
 
 ### Method 2: Arch Linux PKGBUILD / AUR
 
-A standard Arch Linux compliant [`PKGBUILD`](PKGBUILD) adhering to `v2.8.0` release packaging standards is included in the repository root and [`packaging/`](packaging/) directory.
+A standard Arch Linux compliant [`PKGBUILD`](PKGBUILD) adhering to `v2.10.0` release packaging standards is included in the repository root and [`packaging/`](packaging/) directory.
 
 #### Using an AUR Helper (e.g. `paru` or `yay`):
 ```bash
@@ -276,6 +278,8 @@ quickshell-notch notifs        # Toggle Notification drawer
 quickshell-notch notifs:clear  # Clear notifications with staggered animation
 quickshell-notch wifi          # Toggle Wi-Fi drawer
 quickshell-notch bluetooth     # Toggle Bluetooth drawer
+quickshell-notch power         # Toggle Power drawer
+quickshell-notch lock          # Lock session with native Wayland lock screen
 quickshell-notch settings      # Open Notch Settings window
 quickshell-notch settings 2    # Open Settings window directly to tab index (0..4, e.g. Aurora)
 quickshell-notch reload_settings # Reload preferences from disk without restarting daemon
@@ -310,6 +314,9 @@ hl.bind("SUPER + M", hl.dsp.exec_cmd("quickshell-notch nook"))
 hl.bind("SUPER + SPACE", hl.dsp.exec_cmd("quickshell-notch apps"))
 hl.bind("SUPER + W", hl.dsp.exec_cmd("quickshell-notch walls"))
 hl.bind("SUPER + S", hl.dsp.exec_cmd("quickshell-notch stats"))
+
+-- Lock screen
+hl.bind("SUPER + L", hl.dsp.exec_cmd("quickshell-notch lock"))
 
 -- Overlay drawers
 hl.bind("SUPER + A", hl.dsp.exec_cmd("quickshell-notch audio"))
@@ -377,6 +384,7 @@ Socket path: `/tmp/quickshell-notch.sock` — send commands directly via `quicks
 | `wifi` | Toggle Wi-Fi network selector drawer |
 | `bluetooth` / `bt` | Toggle Bluetooth device drawer (`bt` is an alias) |
 | `power` | Toggle Power actions overlay |
+| `lock` | Lock the session using the native Wayland lock screen |
 | `settings` | Toggle Notch Settings window |
 | `settings:tab:<0-4>` | Open Settings window directly to tab index (0: Hyprland, 1: Notch, 2: Aurora, 3: Visualizer, 4: System & Apps) |
 | `osd:vol:<0-150>` | Display Volume OSD with percentage (clamped 0..150) |
@@ -399,6 +407,11 @@ Socket path: `/tmp/quickshell-notch.sock` — send commands directly via `quicks
 ├── components/                    # Modular QML layouts and tabs
 │   ├── TopNotch.qml               # Primary notch orchestrator & geometry state machine
 │   ├── CompactPill.qml            # Collapsed notch: clock, workspace dots, CAVA visualizer
+│   ├── BottomAmbientGlow.qml      # Full-width click-through cyberpunk bottom waveform visualizer
+│   ├── LockScreen.qml             # Native Wayland lock manager (WlSessionLock + PAM + crossfade)
+│   ├── LockScreenView.qml         # Lock UI: blurred wallpaper, morphing shapes, equalizer, power
+│   ├── LockDigit.qml              # Stacked fat Fredoka HH/MM digit with squish-and-roll animation
+│   ├── LoadingSpinner.qml         # Centered GPU-rotated circular loading spinner
 │   ├── MediaController.qml        # Tab 0: MPRIS media controls, circular visualizer, sliders
 │   ├── AppLauncher.qml            # Tab 1: App grid launcher with cached matching
 │   ├── WallpaperSelector.qml      # Tab 2: Wallpaper grid selector & thumbnail cache
@@ -424,9 +437,15 @@ Socket path: `/tmp/quickshell-notch.sock` — send commands directly via `quicks
 │   └── matugen/
 │       ├── config.toml            # Matugen configuration definition
 │       └── templates/             # 11 Material You templates (Hyprland, CAVA, SwayNC, etc.)
-├── shaders/                       # Unified GPU SDF aurora & perimeter comet shader
-│   ├── notch_aurora.frag          # GLSL 440 source (soft blooms, rim, comet, ear wedge)
-│   └── notch_aurora.frag.qsb      # Precompiled Qt6 shader bundle (qsb)
+├── shaders/                       # Native Qt6 GPU shaders (GLSL + precompiled .qsb)
+│   ├── notch_aurora.frag          # Aurora blooms, hairline rim, comet & ear wedge
+│   ├── notch_aurora.frag.qsb      # Precompiled Aurora shader bundle
+│   ├── bottom_ambient_glow.frag   # Cyberpunk dual-neon bottom waveform & synth-grid
+│   ├── bottom_ambient_glow.frag.qsb # Precompiled bottom waveform shader bundle
+│   ├── icon_tint.frag             # Zero-FBO SVG icon color tint (replaces Qt5Compat)
+│   ├── icon_tint.frag.qsb         # Precompiled icon tint shader bundle
+│   ├── rounded_mask.frag          # Antialiased SDF rounded-rect mask (replaces Qt5Compat)
+│   └── rounded_mask.frag.qsb      # Precompiled rounded mask shader bundle
 ├── tests/                         # Pytest automated unit, D-Bus, OSD & E2E verification suite
 │   ├── test_unit_subsystems.py    # Unit & subsystem invariants (QML, apps, walls, settings, icons)
 │   ├── test_mpris_seek.py         # D-Bus mock verification for MPRIS seek & duration engine
@@ -446,7 +465,8 @@ Socket path: `/tmp/quickshell-notch.sock` — send commands directly via `quicks
 │   ├── desktop/
 │   │   ├── get_apps.py            # Desktop entry scanner with caching
 │   │   ├── scan_wallpapers.py     # Parallel wallpaper thumbnail generator
-│   │   ├── apply_wallpaper.sh     # awww-daemon wallpaper setter
+│   │   ├── apply_wallpaper.sh     # awww-daemon wallpaper setter (also caches lock wallpaper)
+│   │   ├── cache_lock_wallpaper.py # Pre-generates sharp & blurred JPEGs for instant lock screen
 │   │   ├── get_wallust_colors.sh  # Reads accent color from wal cache
 │   │   ├── get_device_levels.py   # CLI/test helper (TopNotch uses native FileView + wpctl)
 │   │   └── manage_audio.py        # PipeWire / WirePlumber audio stream & device manager
@@ -471,7 +491,7 @@ Socket path: `/tmp/quickshell-notch.sock` — send commands directly via `quicks
 │   └── Icons.js                   # SF Symbols & glyph-to-SVG mapping library
 └── assets/
     ├── icons/                     # Apple macOS SF Symbols SVGs
-    ├── fonts/                     # SF Pro & SF Mono system typography
+    ├── fonts/                     # SF Pro, SF Mono & bundled Fredoka lock clock font
     └── *.png / notch_demo.mp4     # README showcase media
 ```
 
