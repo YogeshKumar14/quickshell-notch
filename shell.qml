@@ -102,6 +102,23 @@ Scope {
         }
     }
 
+    // Full-width mirrored ambient glow visualizer on bottom layer (100% click-through, reuses CAVA stream)
+    BottomAmbientGlow {
+        id: bottomGlowWindow
+        glowEnabled: notchComp.bottomGlowEnabledVal
+        glowHeight: notchComp.bottomGlowHeightVal
+        glowOpacity: notchComp.bottomGlowOpacityVal
+        glowSensitivity: notchComp.bottomGlowSensitivityVal
+        glow60Fps: notchComp.bottomGlow60FpsVal
+        isAudioActive: notchComp.isAudioActive
+        visualizerBars: notchComp.visualizerBars
+        audioEnergy: notchComp.auroraAudioLevel
+        beatLevel: notchComp.auroraBeatLevel
+        colorDark: notchComp.auroraColorDark
+        colorMid: notchComp.auroraColorMid
+        colorBright: notchComp.auroraColorBright
+    }
+
     HyprlandFocusGrab {
         id: focusGrab
         active: notchComp.grabsFocus

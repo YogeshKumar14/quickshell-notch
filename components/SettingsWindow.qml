@@ -134,6 +134,11 @@ PanelWindow {
     property int visualizerWaveWidthVal: 2
     property real visualizerPulsarScaleVal: 1.2
     property int visualizerPauseDelayVal: 1000
+    property bool bottomGlowEnabledVal: true
+    property int bottomGlowHeightVal: 150
+    property real bottomGlowOpacityVal: 0.75
+    property real bottomGlowSensitivityVal: 1.0
+    property bool bottomGlow60FpsVal: false
 
     // --- TAB 4: SYSTEM & APPS ---
     property real wallDurationVal: 0.5
@@ -405,6 +410,11 @@ PanelWindow {
                     if (data.visualizer_wave_width !== undefined) root.visualizerWaveWidthVal = data.visualizer_wave_width;
                     if (data.visualizer_pulsar_scale !== undefined) root.visualizerPulsarScaleVal = data.visualizer_pulsar_scale;
                     if (data.visualizer_pause_delay !== undefined) root.visualizerPauseDelayVal = data.visualizer_pause_delay;
+                    if (data.bottom_glow_enabled !== undefined) root.bottomGlowEnabledVal = data.bottom_glow_enabled;
+                    if (data.bottom_glow_height !== undefined) root.bottomGlowHeightVal = data.bottom_glow_height;
+                    if (data.bottom_glow_opacity !== undefined) root.bottomGlowOpacityVal = data.bottom_glow_opacity;
+                    if (data.bottom_glow_sensitivity !== undefined) root.bottomGlowSensitivityVal = data.bottom_glow_sensitivity;
+                    if (data.bottom_glow_60fps !== undefined) root.bottomGlow60FpsVal = data.bottom_glow_60fps;
                     if (data.stats_interval !== undefined) root.sysStatsIntervalVal = data.stats_interval;
                     if (data.osd_timeout !== undefined) root.osdTimeoutVal = data.osd_timeout;
                     if (data.clock_format !== undefined) root.clockFormatVal = data.clock_format;
@@ -504,6 +514,11 @@ PanelWindow {
                 "visualizer_wave_width": root.visualizerWaveWidthVal,
                 "visualizer_pulsar_scale": root.visualizerPulsarScaleVal,
                 "visualizer_pause_delay": root.visualizerPauseDelayVal,
+                "bottom_glow_enabled": root.bottomGlowEnabledVal,
+                "bottom_glow_height": root.bottomGlowHeightVal,
+                "bottom_glow_opacity": root.bottomGlowOpacityVal,
+                "bottom_glow_sensitivity": root.bottomGlowSensitivityVal,
+                "bottom_glow_60fps": root.bottomGlow60FpsVal,
                 "stats_interval": root.sysStatsIntervalVal,
                 "osd_timeout": root.osdTimeoutVal,
                 "clock_format": root.clockFormatVal,
@@ -603,6 +618,11 @@ PanelWindow {
             root.visualizerPulsarScaleVal = 1.2;
             root.visualizerTimeoutVal = 0;
             root.visualizerPauseDelayVal = 1000;
+            root.bottomGlowEnabledVal = true;
+            root.bottomGlowHeightVal = 150;
+            root.bottomGlowOpacityVal = 0.75;
+            root.bottomGlowSensitivityVal = 1.0;
+            root.bottomGlow60FpsVal = false;
         } else if (root.currentTab === 4) {
             root.highlightAnimTypeVal = "spring";
             root.highlightSpringTensionVal = 5.5;
@@ -1951,6 +1971,44 @@ PanelWindow {
                                         label: "Pause Dismissal Delay"; valueText: (root.visualizerPauseDelayVal / 1000.0).toFixed(1) + " s"
                                         from: 500; to: 3000; stepSize: 250; value: root.visualizerPauseDelayVal
                                         onValueChangedByUser: function(v) { root.visualizerPauseDelayVal = Math.round(v); }
+                                    }
+                                }
+
+                                SettingsCard {
+                                    titleText: "Bottom Screen Ambient Glow"
+                                    iconName: "sparkles"
+                                    SwitchRow {
+                                        label: "Enable Bottom Glow Visualizer"
+                                        checked: root.bottomGlowEnabledVal
+                                        onToggledByUser: function(v) { root.bottomGlowEnabledVal = v; }
+                                    }
+                                    RowDivider { visible: root.bottomGlowEnabledVal }
+                                    SliderRow {
+                                        visible: root.bottomGlowEnabledVal
+                                        label: "Peak Glow Height"; valueText: root.bottomGlowHeightVal + " px"
+                                        from: 60; to: 280; stepSize: 10; value: root.bottomGlowHeightVal
+                                        onValueChangedByUser: function(v) { root.bottomGlowHeightVal = Math.round(v); }
+                                    }
+                                    RowDivider { visible: root.bottomGlowEnabledVal }
+                                    SliderRow {
+                                        visible: root.bottomGlowEnabledVal
+                                        label: "Glow Opacity"; valueText: Math.round(root.bottomGlowOpacityVal * 100) + " %"
+                                        from: 0.15; to: 1.0; stepSize: 0.05; value: root.bottomGlowOpacityVal
+                                        onValueChangedByUser: function(v) { root.bottomGlowOpacityVal = Number(v.toFixed(2)); }
+                                    }
+                                    RowDivider { visible: root.bottomGlowEnabledVal }
+                                    SliderRow {
+                                        visible: root.bottomGlowEnabledVal
+                                        label: "Audio Sensitivity"; valueText: Math.round(root.bottomGlowSensitivityVal * 100) + " %"
+                                        from: 0.30; to: 2.00; stepSize: 0.05; value: root.bottomGlowSensitivityVal
+                                        onValueChangedByUser: function(v) { root.bottomGlowSensitivityVal = Number(v.toFixed(2)); }
+                                    }
+                                    RowDivider { visible: root.bottomGlowEnabledVal }
+                                    SwitchRow {
+                                        visible: root.bottomGlowEnabledVal
+                                        label: "60 FPS Smooth Mode (Higher GPU)"
+                                        checked: root.bottomGlow60FpsVal
+                                        onToggledByUser: function(v) { root.bottomGlow60FpsVal = v; }
                                     }
                                 }
                             }

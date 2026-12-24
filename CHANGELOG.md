@@ -4,6 +4,16 @@ All notable changes to QuickShell Top Notch are documented here.
 
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.9.0] - 2026-12-24
+
+### Added
+- **Cyberpunk Dual-Neon Bottom Waveform Visualizer**: Added full-width, click-through `components/BottomAmbientGlow.qml` (`WlrLayer.Bottom`, `mask: Region {}`) powered by `shaders/bottom_ambient_glow.frag` / `.qsb`, featuring complementary dual-neon liquid waves, CRT scanlines, scrolling perspective synth-grid, wallpaper-synced Aurora palette, `700ms` silence hold, and complete unmapping when silent.
+- **Bottom Waveform Settings & 60 FPS Toggle**: Added `bottom_glow_enabled`, `bottom_glow_height`, `bottom_glow_opacity`, `bottom_glow_sensitivity`, and `bottom_glow_60fps` (default `false` for 30 FPS efficiency, `true` for 60 FPS smoothness) under Settings → Visualizer.
+
+### Fixed
+- **Bottom Waveform Contrast & Rendering Artifacts**: Added deep smoked-obsidian glass scrim backing, tight dark optical contrast cuff, chroma/luminance boost (`boostNeon()`), unconditional `fwidth(yB)` (eliminating the ghost dashed third line), and exact integer phase multipliers (eliminating periodic loop snap).
+- **Compact Visualizer Pill Cutoff & Empty Spacing**: Added `CompactPill.idealVisualizerWidth` (via `TextMetrics`, clamped to `160px`) as the single source of truth for `TopNotch.dynamicVisNotchWidth`, replacing stretched `RowLayout` spacers with a tight symmetric `Row` so long titles never clip and never create dead space.
+
 ## [2.8.2] - 2026-12-24
 
 ### Added

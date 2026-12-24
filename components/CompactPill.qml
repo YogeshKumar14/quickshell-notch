@@ -68,8 +68,37 @@ Item {
     /** Whether visualizer was active prior to expansion / during collapse handoff */
     property bool wasVisualizerActive: false
 
-    /** Text width of the track title ticker, read by parent for dynamic pill width */
-    readonly property real trackTitleWidth: trackTitleText.implicitWidth
+    /** Exact unclipped text width of track title (computed via TextMetrics to avoid binding loops) */
+    readonly property real trackTitleWidth: Math.max(titleMetrics.advanceWidth, titleMetrics.boundingRect.width)
+
+    /** Symmetric spacing constants for the compact visualizer pill */
+    readonly property int visLeftMargin: Math.round((Style.notchHeightCompact - 18) / 2)
+    readonly property int visRightMargin: 12
+    readonly property int visNoTitleRightMargin: 10
+    readonly property int visGap: 12
+    readonly property bool hasTrackTitle: root.trackTitle.trim().length > 0
+    readonly property real clampedTitleWidth: root.hasTrackTitle ? Math.min(160, Math.ceil(root.trackTitleWidth) + 2) : 0
+    readonly property real activeVisualizerWidth: {
+        if (root.visualizerStyle === "wave") return waveCanvas.implicitWidth;
+        if (root.visualizerStyle === "pulsar") return 90;
+        return barContainer.implicitWidth;
+    }
+    /** Exact intrinsic pill width matching the rendered Row (zero clipping, zero dead air) */
+    readonly property real idealVisualizerWidth: Math.ceil(
+        root.visLeftMargin
+        + 18
+        + root.visGap
+        + root.activeVisualizerWidth
+        + (root.hasTrackTitle ? (root.visGap + root.clampedTitleWidth + root.visRightMargin) : root.visNoTitleRightMargin)
+    )
+
+    TextMetrics {
+        id: titleMetrics
+        font.family: Style.fontFamily
+        font.pixelSize: Style.fontSizeSmall
+        font.weight: Font.Bold
+        text: root.trackTitle
+    }
 
     // Realtime deviation factors driven by SpringAnimation on notchBox
     readonly property real hDelta: root.targetHeight > 0
@@ -261,17 +290,14 @@ Item {
             }
         }
 
-        RowLayout {
+        Row {
             id: visRow
-            anchors.left: parent.left
-            anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             anchors.verticalCenterOffset: root.bounceCenterY
-            readonly property real compactArtMargin: Math.round((Style.notchHeightCompact - 18) / 2)
-            anchors.leftMargin: compactArtMargin
-            anchors.rightMargin: Math.max(10, compactArtMargin + 6)
+            // Exact 6px left symmetry / 12px right padding when fitted; cleanly centered at min compactWidth
+            x: Math.max(root.visLeftMargin, Math.round((parent.width - width) * 0.5) - (root.hasTrackTitle ? Math.round((root.visRightMargin - root.visLeftMargin) * 0.5) : 0))
             height: Style.notchHeightCompact
-            spacing: 8
+            spacing: root.visGap
 
             transformOrigin: Item.Center
             scale: root.pillSpringScale
@@ -281,7 +307,7 @@ Item {
                 id: compactArtBox
                 width: 18
                 height: 18
-                Layout.alignment: Qt.AlignVCenter
+                anchors.verticalCenter: parent.verticalCenter
 
                 readonly property real albumRadius: Math.max(4, Math.round(width * ((Style.bottomRadius > 0 ? Style.bottomRadius : Style.radiusLarge) / 78.0)))
 
@@ -357,12 +383,10 @@ Item {
                 }
             }
 
-            Item { Layout.fillWidth: true } // Dynamic Left Spacer
-
             // Style 1: BARS (Clean Baseline Anchored + Independent Organic Physics)
             Item {
                 id: barContainer
-                Layout.alignment: Qt.AlignVCenter
+                anchors.verticalCenter: parent.verticalCenter
                 visible: root.visualizerStyle === "bars"
 
                 property int barCount: Math.max(8, root.visualizerBarCount)
@@ -371,6 +395,8 @@ Item {
 
                 implicitWidth: Math.round(barCount * barW + (barCount - 1) * barSpacing)
                 implicitHeight: root.visualizerHeight
+                width: implicitWidth
+                height: implicitHeight
 
                 Repeater {
                     model: barContainer.barCount
@@ -411,7 +437,9 @@ Item {
                 id: waveCanvas
                 implicitWidth: Math.max(70, Math.min(120, root.visualizerBarCount * 6))
                 implicitHeight: root.visualizerHeight
-                Layout.alignment: Qt.AlignVCenter
+                width: implicitWidth
+                height: implicitHeight
+                anchors.verticalCenter: parent.verticalCenter
                 visible: root.visualizerStyle === "wave"
 
                 onPaint: {
@@ -450,9 +478,12 @@ Item {
 
             // Style 3: PULSAR (Dynamic Core Pill + Concentric Aura Rings)
             Item {
+                id: pulsarContainer
                 implicitWidth: 90
                 implicitHeight: Style.notchHeightCompact
-                Layout.alignment: Qt.AlignVCenter
+                width: implicitWidth
+                height: implicitHeight
+                anchors.verticalCenter: parent.verticalCenter
                 visible: root.visualizerStyle === "pulsar"
 
                 function calcAvgAmp() {
@@ -496,8 +527,6 @@ Item {
                 }
             }
 
-            Item { Layout.fillWidth: true } // Dynamic Right Spacer
-
             Text {
                 id: trackTitleText
                 text: root.trackTitle
@@ -507,8 +536,10 @@ Item {
                 color: Style.textPrimary
                 elide: Text.ElideRight
                 verticalAlignment: Text.AlignVCenter
-                Layout.maximumWidth: 160
-                Layout.alignment: Qt.AlignVCenter
+                width: root.clampedTitleWidth
+                height: Style.notchHeightCompact
+                visible: root.hasTrackTitle
+                anchors.verticalCenter: parent.verticalCenter
             }
         }
     }

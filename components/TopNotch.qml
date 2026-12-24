@@ -354,15 +354,20 @@ FocusScope {
     property int visualizerWaveWidthVal: 2
     property real visualizerPulsarScaleVal: 1.2
     property int visualizerPauseDelayVal: 1000
+    property bool bottomGlowEnabledVal: true
+    property int bottomGlowHeightVal: 150
+    property real bottomGlowOpacityVal: 0.75
+    property real bottomGlowSensitivityVal: 1.0
+    property bool bottomGlow60FpsVal: false
 
     property real textWidth: compactPillComp ? compactPillComp.trackTitleWidth : 0
-    readonly property real compactVisArtMargin: Math.round((Style.notchHeightCompact - 18) / 2)
     // Visualizer state regardless of expansion (used for stable layout width and crossfades during transitions)
     readonly property bool isVisualizerMode: root.visualizerEnabledVal && root.isVisualizerActive && !root.isOsdActive && !root.isNotifMenuOpen && !root.isWorkspaceActive
     readonly property bool showVisualizer: isVisualizerMode && !root.isExpanded
 
+    // Single source of truth from CompactPill.idealVisualizerWidth (exact margins/gaps/clamped title, zero clipping or dead space)
     property real dynamicVisNotchWidth: (root.isVisualizerMode || root.wasVisualizerActive)
-        ? Math.max(root.compactWidthVal, Math.min(460, compactVisArtMargin + 18 + 10 + Math.round(root.visualizerBarCountVal * 5.5) + 10 + root.textWidth + 14))
+        ? Math.max(root.compactWidthVal, Math.min(460, compactPillComp ? compactPillComp.idealVisualizerWidth : root.compactWidthVal))
         : root.compactWidthVal
 
     property var visualizerBars: []
@@ -907,6 +912,11 @@ FocusScope {
                     if (data.aurora_audio_gain !== undefined) root.auroraAudioGainVal = data.aurora_audio_gain;
                     if (data.aurora_motion_reactive !== undefined) root.auroraMotionReactiveVal = data.aurora_motion_reactive;
                     if (data.aurora_fps_mode !== undefined) root.auroraFpsModeVal = data.aurora_fps_mode;
+                    if (data.bottom_glow_enabled !== undefined) root.bottomGlowEnabledVal = data.bottom_glow_enabled;
+                    if (data.bottom_glow_height !== undefined) root.bottomGlowHeightVal = data.bottom_glow_height;
+                    if (data.bottom_glow_opacity !== undefined) root.bottomGlowOpacityVal = data.bottom_glow_opacity;
+                    if (data.bottom_glow_sensitivity !== undefined) root.bottomGlowSensitivityVal = data.bottom_glow_sensitivity;
+                    if (data.bottom_glow_60fps !== undefined) root.bottomGlow60FpsVal = data.bottom_glow_60fps;
                 } catch (e) {
                     console.log("Error loading notch settings:", e);
                 }
@@ -954,7 +964,7 @@ FocusScope {
     // 6. AUDIO VISUALIZER & HARDWARE STATE MONITORS
     // =========================================================================
 
-    readonly property bool needsAudioStream: root.visualizerEnabledVal || (root.auroraEnabledVal && root.auroraAudioReactiveVal)
+    readonly property bool needsAudioStream: root.visualizerEnabledVal || (root.auroraEnabledVal && root.auroraAudioReactiveVal) || root.bottomGlowEnabledVal
 
     Process {
         id: visualizerProc
