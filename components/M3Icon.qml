@@ -45,7 +45,7 @@ Item {
         asynchronous: root.asynchronous
         cache: true
         smooth: true
-        mipmap: true
+        mipmap: root.size > 48
         antialiasing: true
         visible: false
     }

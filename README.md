@@ -448,8 +448,7 @@ Socket path: `/tmp/quickshell-notch.sock` — send commands directly via `quicks
 │   │   ├── scan_wallpapers.py     # Parallel wallpaper thumbnail generator
 │   │   ├── apply_wallpaper.sh     # awww-daemon wallpaper setter
 │   │   ├── get_wallust_colors.sh  # Reads accent color from wal cache
-│   │   ├── get_device_levels.py   # Audio (wpctl), brightness, battery sysfs poller
-│   │   ├── get_system_info.py     # Zero-dependency /proc parser (CPU, RAM, Disk, Net)
+│   │   ├── get_device_levels.py   # CLI/test helper (TopNotch uses native FileView + wpctl)
 │   │   └── manage_audio.py        # PipeWire / WirePlumber audio stream & device manager
 │   ├── hyprland/
 │   │   ├── apply_all_settings.py  # Pure Lua batch applier of notch + Hyprland settings

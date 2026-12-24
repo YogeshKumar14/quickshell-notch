@@ -62,7 +62,24 @@ DEFAULTS = {
     "shadow_opacity": 0.45,
     "shadow_radius": 18,
     "shadow_y_offset": 4,
-    "shadow_spread": 0.10
+    "shadow_spread": 0.10,
+    "aurora_enabled": True,
+    "aurora_idle_visible": True,
+    "aurora_color_mode": "wallpaper",
+    "aurora_custom_color": "#0A84FF",
+    "aurora_intensity": 1.0,
+    "aurora_speed": 1.0,
+    "aurora_rim_enabled": True,
+    "aurora_rim_opacity": 0.11,
+    "aurora_rim_thickness": 0.85,
+    "aurora_comet_enabled": True,
+    "aurora_comet_flare": 1.0,
+    "aurora_breath_enabled": True,
+    "aurora_breath_speed": 5.5,
+    "aurora_audio_reactive": True,
+    "aurora_audio_gain": 1.0,
+    "aurora_motion_reactive": True,
+    "aurora_fps_mode": "adaptive"
 }
 
 def coerce_value(key, val):

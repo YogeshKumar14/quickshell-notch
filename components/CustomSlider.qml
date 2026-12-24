@@ -66,16 +66,17 @@ Item {
             radius: root.trackHeight / 2
             anchors.centerIn: parent
             color: Style.surfaceTrack
+            clip: true
 
             Rectangle {
-                width: Math.max(height, control.visualPosition * parent.width)
+                width: Math.max(height, Math.min(parent.width, control.visualPosition * parent.width))
                 height: parent.height
                 color: Style.accent
                 radius: height / 2
 
                 Behavior on width {
                     enabled: !control.pressed
-                    SpringAnimation { spring: 4.0; damping: 0.3 }
+                    NumberAnimation { duration: 150; easing.type: Easing.OutQuad }
                 }
             }
         }

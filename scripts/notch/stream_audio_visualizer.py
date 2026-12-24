@@ -19,7 +19,6 @@ import shutil
 import atexit
 import select
 import signal
-import re
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "core"))
 from process_utils import set_pdeathsig
@@ -162,7 +161,7 @@ def get_bar_count(force=False):
 
 def write_cava_config(bar_count, monitor_source):
     bar_count = max(2, min(64, int(bar_count)))
-    clean_source = re.sub(r"[^a-zA-Z0-9._-]", "", monitor_source) or "auto"
+    clean_source = "".join(c for c in monitor_source if c.isalnum() or c in "._-") or "auto"
     config_content = f"""[general]
 bars = {bar_count}
 framerate = 30
@@ -212,6 +211,9 @@ def main():
         produced_output = False
         zero_bars = [0] * bar_count
         silent_frame_payload = json.dumps({"bars": zero_bars, "active": False})
+        silent_raw_line = (";".join(["0"] * bar_count) + ";").encode("ascii")
+        silent_raw_line_nosuffix = (";".join(["0"] * bar_count)).encode("ascii")
+        last_cfg_check = 0.0
 
         try:
             proc = subprocess.Popen(
@@ -233,16 +235,19 @@ def main():
                 for i in range(bar_count)
             ]
             phys_bars = [0.0] * bar_count
-            frame_count = 0
+            phys_zero = True
             fd = proc.stdout.fileno()
             buf = b""
             eof = False
 
             while proc.poll() is None and not eof:
-                ready, _, _ = select.select([fd], [], [], 0.25)
+                ready, _, _ = select.select([fd], [], [], 0.5)
                 if not ready:
-                    if get_bar_count() != bar_count:
-                        break
+                    now_t = time.monotonic()
+                    if now_t - last_cfg_check >= 1.0:
+                        last_cfg_check = now_t
+                        if get_bar_count() != bar_count:
+                            break
                     continue
                 chunk = os.read(fd, 4096)
                 if not chunk:
@@ -251,46 +256,61 @@ def main():
                 buf += chunk
                 while b"\n" in buf:
                     raw_line, buf = buf.split(b"\n", 1)
-                    line = raw_line.decode("utf-8", errors="ignore").strip()
-                    if not line:
+                    raw_line = raw_line.strip()
+                    if not raw_line:
                         continue
 
-                    parts = [p for p in line.split(";") if p != ""]
+                    # Fast path: zero decoding/splitting/allocation on pure silent frames
+                    if phys_zero and (raw_line == silent_raw_line or raw_line == silent_raw_line_nosuffix):
+                        silent_frames += 1
+                        if last_was_active or silent_frames == 1:
+                            print(silent_frame_payload, flush=True)
+                            last_was_active = False
+                        continue
+
+                    parts = raw_line.split(b";")
                     if len(parts) >= bar_count:
                         try:
-                            raw_vals = [int(p) for p in parts[:bar_count]]
-                            cleaned_vals = [0 if v < 6 else v for v in raw_vals]
+                            any_nonzero = False
+                            is_act = False
+                            vals = [0] * bar_count
+                            idx = 0
+                            for p in parts:
+                                if not p:
+                                    continue
+                                raw_v = int(p)
+                                cv = 0 if raw_v < 6 else raw_v
+                                target = min(100.0, cv * eq_weights[idx]) if cv > 0 else 0.0
+                                prev = phys_bars[idx]
+                                if target >= prev:
+                                    nv = 0.85 * target + 0.15 * prev
+                                else:
+                                    decayed = prev * decay_rates[idx]
+                                    nv = 0.0 if decayed < 2.0 else decayed
+                                phys_bars[idx] = nv
+                                if nv > 0.0:
+                                    any_nonzero = True
+                                iv = int(round(nv))
+                                vals[idx] = iv
+                                if iv > ACTIVITY_THRESHOLD:
+                                    is_act = True
+                                idx += 1
+                                if idx >= bar_count:
+                                    break
+                            if idx < bar_count:
+                                continue
 
-                            all_silent_input = not any(cleaned_vals)
-                            all_phys_zero = not any(phys_bars)
-
-                            if all_silent_input and all_phys_zero:
+                            phys_zero = not any_nonzero
+                            if is_act:
+                                silent_frames = 0
+                                last_was_active = True
+                                sys.stdout.write('{"bars":[' + ",".join(map(str, vals)) + '],"active":true}\n')
+                                sys.stdout.flush()
+                            else:
                                 silent_frames += 1
                                 if last_was_active or silent_frames == 1:
                                     print(silent_frame_payload, flush=True)
                                     last_was_active = False
-                            else:
-                                for i in range(bar_count):
-                                    target = min(100.0, cleaned_vals[i] * eq_weights[i]) if cleaned_vals[i] > 0 else 0.0
-                                    prev = phys_bars[i]
-                                    if target >= prev:
-                                        phys_bars[i] = 0.85 * target + 0.15 * prev
-                                    else:
-                                        decayed = prev * decay_rates[i]
-                                        phys_bars[i] = 0.0 if decayed < 2.0 else decayed
-
-                                vals = [int(round(v)) for v in phys_bars]
-                                is_act = any(v > ACTIVITY_THRESHOLD for v in vals)
-
-                                if is_act:
-                                    silent_frames = 0
-                                    last_was_active = True
-                                    print(json.dumps({"bars": vals, "active": True}), flush=True)
-                                else:
-                                    silent_frames += 1
-                                    if last_was_active or silent_frames == 1:
-                                        print(silent_frame_payload, flush=True)
-                                        last_was_active = False
 
                             produced_output = True
 
@@ -298,13 +318,17 @@ def main():
                                 consecutive_failures = 0
                                 backoff = 1.0
 
-                            frame_count += 1
-                            if frame_count % 10 == 0 and get_bar_count() != bar_count:
-                                break
+                            now_t = time.monotonic()
+                            if now_t - last_cfg_check >= 1.0:
+                                last_cfg_check = now_t
+                                if get_bar_count() != bar_count:
+                                    break
                         except ValueError:
                             pass
-                if get_bar_count() != bar_count:
-                    break
+                if time.monotonic() - last_cfg_check >= 1.0:
+                    last_cfg_check = time.monotonic()
+                    if get_bar_count() != bar_count:
+                        break
         except Exception as e:
             print(f"cava spawn failed: {e}", file=sys.stderr)
             consecutive_failures += 1

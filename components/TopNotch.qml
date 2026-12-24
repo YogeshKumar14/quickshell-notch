@@ -20,7 +20,6 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
-import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
@@ -118,6 +117,8 @@ FocusScope {
         var isBrightness = (type === "bri" || type === "brightness");
         var maxLimit = isVolume ? 150 : 100;
         root.osdValue = Math.max(0, Math.min(maxLimit, num));
+        root._auroraState.osdPos = root.osdValue / maxLimit;
+        if (root.auroraMotionReactiveVal) root._auroraState.osdPulse = 1.0;
 
         if (!root.isOsdActive) {
             root.wasExpandedBeforeOsd = root.isExpanded;
@@ -291,6 +292,7 @@ FocusScope {
 
     /** Handles incoming notifications */
     function handleNewNotification() {
+        if (root.auroraMotionReactiveVal) root._auroraState.notifPulse = 1.0;
         if (!root.isExpanded && !root.isWifiMenuOpen && !root.isBluetoothMenuOpen && !root.isPowerMenuOpen && !root.isAudioMenuOpen) {
             root.notifMenuAutoOpened = true;
             root.isNotifMenuOpen = true;
@@ -396,7 +398,7 @@ FocusScope {
     property bool isVisualizerActive: false
 
     function triggerVisualizerPopup() {
-        if (!root.visualizerEnabledVal) return;
+        if (!root.visualizerEnabledVal || !root.isPlaying) return;
         visPauseTimer.stop();
         root.isVisualizerActive = true;
         if (root.visualizerTimeoutVal > 0) {
@@ -419,6 +421,311 @@ FocusScope {
     // Ear size geometry
     property real earSize: Math.max(12, Math.min(32, root.notchRadiusVal * 1.5))
     readonly property real effectiveEarSize: Math.max(0, Math.min(root.earSize, notchBox.height - notchBox.bottomLeftRadius))
+
+    // =========================================================================
+    // 2b. WALLPAPER-SYNCED AURORA & MOVING OUTER RIM STATE
+    // =========================================================================
+    // Configurable Aurora & Rim preferences (persisted in notch_settings.json)
+    property bool auroraEnabledVal: true
+    property bool auroraIdleVisibleVal: true
+    property string auroraColorModeVal: "wallpaper"
+    property string auroraCustomColorVal: "#0A84FF"
+    property real auroraIntensityVal: 1.0
+    property real auroraSpeedVal: 1.0
+    property bool auroraRimEnabledVal: true
+    property real auroraRimOpacityVal: 0.11
+    property real auroraRimThicknessVal: 0.85
+    property bool auroraCometEnabledVal: true
+    property real auroraCometFlareVal: 1.0
+    property bool auroraBreathEnabledVal: true
+    property real auroraBreathSpeedVal: 5.5
+    property bool auroraAudioReactiveVal: true
+    property real auroraAudioGainVal: 1.0
+    property bool auroraMotionReactiveVal: true
+    property string auroraFpsModeVal: "adaptive"
+
+    readonly property color auroraBaseSourceColor: {
+        if (root.auroraColorModeVal === "custom" && root.auroraCustomColorVal !== "") {
+            var c = Qt.color(root.auroraCustomColorVal);
+            if (c && c.toString() !== "invalid") return c;
+        }
+        return Style.accent;
+    }
+
+    // Derives a rich 3-stop palette from active aurora base color (handles pastel & grayscale)
+    function _deriveAuroraColor(accent, stop) {
+        var c = Qt.color(accent);
+        var isGray = (c.hslHue < 0 || isNaN(c.hslHue) || c.hslSaturation < 0.08);
+        var h = isGray ? 0.60 : c.hslHue;
+        var s = c.hslSaturation;
+        var l = c.hslLightness;
+        if (stop === "dark") {
+            return Qt.hsla(h, isGray ? 0.08 : Math.max(0.55, Math.min(0.92, s)), 0.24, 1.0);
+        }
+        if (stop === "bright") {
+            var hShift = (h + 0.035) % 1.0;
+            return Qt.hsla(hShift, isGray ? 0.14 : Math.max(0.75, Math.min(1.0, s)), 0.58, 1.0);
+        }
+        // "mid": clamp pastel accents so aurora stays rich instead of washing out
+        var midL = Math.max(0.40, Math.min(0.54, l * 0.68));
+        return Qt.hsla(h, isGray ? 0.10 : Math.max(0.58, Math.min(0.95, s)), midL, 1.0);
+    }
+
+    property color auroraColorDark: root._deriveAuroraColor(root.auroraBaseSourceColor, "dark")
+    property color auroraColorMid: root._deriveAuroraColor(root.auroraBaseSourceColor, "mid")
+    property color auroraColorBright: root._deriveAuroraColor(root.auroraBaseSourceColor, "bright")
+    Behavior on auroraColorDark { ColorAnimation { duration: 480; easing.type: Easing.InOutCubic } }
+    Behavior on auroraColorMid { ColorAnimation { duration: 480; easing.type: Easing.InOutCubic } }
+    Behavior on auroraColorBright { ColorAnimation { duration: 480; easing.type: Easing.InOutCubic } }
+
+    // Internal plain-JS accumulator state (zero per-frame QML notify cascades)
+    property var _auroraState: ({
+        phase: 0.0,
+        breathPhase: 0.0,
+        breath: 0.5,
+        audio: 0.0,
+        bassAvg: 0.0,
+        beat: 0.0,
+        ripple: 0.0,
+        motion: 0.0,
+        flowX: 0.0,
+        flowY: 0.0,
+        wavePos: 0.5,
+        prevPage: 0,
+        osdPos: 0.5,
+        osdPulse: 0.0,
+        notifPulse: 0.0,
+        prevW: 0.0,
+        prevH: 0.0,
+        lastWaveX: 99.0,
+        lastWaveY: 99.0,
+        lastWavePos: 99.0,
+        lastBreath: 99.0,
+        lastPulseX: 99.0,
+        lastPulseY: 99.0,
+        lastPulseZ: 99.0,
+        lastPulseW: 99.0
+    })
+    property bool auroraNeedsHighRate: false
+
+    function _stepAurora(dt) {
+        var st = root._auroraState;
+        var curW = notchBox.width;
+        var curH = notchBox.height;
+        var isMorphing = (st.prevW > 0 && st.prevH > 0 && (curW !== st.prevW || curH !== st.prevH));
+        var dt60 = dt * 60.0;
+
+        // 0. Calm ambient breathing pulse (configurable cycle speed & toggle)
+        if (root.auroraBreathEnabledVal) {
+            var breathOmega = 6.283185307179586 / Math.max(2.0, root.auroraBreathSpeedVal);
+            st.breathPhase = (st.breathPhase + dt * breathOmega) % 6.283185307179586;
+            st.breath = 0.5 - 0.5 * Math.cos(st.breathPhase);
+        } else {
+            st.breath = 0.0;
+        }
+
+        // 1. Multi-band audio envelope + bass transient beat detection (gated by toggle & scaled by gain)
+        var targetAudio = 0.0;
+        var rawBass = 0.0;
+        var rawHigh = 0.0;
+        var audioGain = Math.max(0.0, root.auroraAudioGainVal);
+        var bars = (root.auroraAudioReactiveVal && root.isAudioActive) ? root.visualizerBars : null;
+        if (bars && bars.length > 0 && audioGain > 0.01) {
+            var n = bars.length;
+            var bassCount = Math.max(1, Math.round(n * 0.30));
+            var sumSq = 0.0;
+            var bassSq = 0.0;
+            var highSq = 0.0;
+            for (var i = 0; i < n; i++) {
+                var v = Number(bars[i]) * 0.01;
+                if (!isNaN(v)) {
+                    var v2 = v * v;
+                    sumSq += v2;
+                    if (i < bassCount) bassSq += v2;
+                    else highSq += v2;
+                }
+            }
+            targetAudio = Math.min(1.0, Math.sqrt(sumSq / n) * 1.45 * audioGain);
+            rawBass = Math.min(1.0, Math.sqrt(bassSq / bassCount) * 1.35 * audioGain);
+            rawHigh = Math.min(1.0, Math.sqrt(highSq / Math.max(1, n - bassCount)) * 1.50 * audioGain);
+        }
+
+        if (targetAudio > 0.0 || st.audio > 0.0) {
+            var aCoeff = targetAudio > st.audio ? 0.48 : 0.16;
+            var nextAudio = st.audio + (targetAudio - st.audio) * (1.0 - Math.pow(1.0 - aCoeff, dt60));
+            st.audio = (nextAudio < 0.004 && targetAudio === 0.0) ? 0.0 : nextAudio;
+        }
+
+        if (rawBass > 0.0 || st.beat > 0.0 || st.bassAvg > 0.001) {
+            st.bassAvg += (rawBass - st.bassAvg) * (1.0 - Math.pow(0.94, dt60));
+            var bassJump = Math.max(0.0, rawBass - st.bassAvg * 1.05);
+            if (bassJump > 0.16 && st.ripple > 0.45) st.ripple = 0.0;
+            var targetBeat = Math.min(1.0, bassJump * 2.8 + rawBass * 0.35);
+            var bCoeff = targetBeat > st.beat ? 0.62 : 0.17;
+            var nextBeat = st.beat + (targetBeat - st.beat) * (1.0 - Math.pow(1.0 - bCoeff, dt60));
+            st.beat = (nextBeat < 0.004 && targetBeat === 0.0) ? 0.0 : nextBeat;
+            st.ripple = (st.ripple + dt * (0.95 + st.beat * 0.90)) % 1.0;
+        } else {
+            st.ripple = 0.0;
+        }
+
+        // 2. Signed spring-morph kinetic physics (gated by auroraMotionReactiveVal)
+        var targetMotion = 0.0;
+        var targetFlowY = 0.0;
+        if (isMorphing && root.auroraMotionReactiveVal) {
+            var safeDt = dt > 0.004 ? dt : 0.004;
+            var dw = curW - st.prevW;
+            var dh = curH - st.prevH;
+            targetMotion = Math.min(1.0, Math.hypot(dw, dh) / (safeDt * 1600.0));
+            targetFlowY = Math.max(-1.0, Math.min(1.0, dh / (safeDt * 900.0)));
+        }
+        st.prevW = curW;
+        st.prevH = curH;
+
+        if (targetMotion > 0.0 || st.motion > 0.0) {
+            var mCoeff = targetMotion > st.motion ? 0.55 : 0.09;
+            var nextMotion = st.motion + (targetMotion - st.motion) * (1.0 - Math.pow(1.0 - mCoeff, dt60));
+            st.motion = (nextMotion < 0.004 && targetMotion === 0.0) ? 0.0 : nextMotion;
+        }
+        if (targetFlowY !== 0.0 || st.flowY !== 0.0) {
+            var fyCoeff = Math.abs(targetFlowY) > Math.abs(st.flowY) ? 0.45 : 0.08;
+            var nextFlowY = st.flowY + (targetFlowY - st.flowY) * (1.0 - Math.pow(1.0 - fyCoeff, dt60));
+            st.flowY = Math.abs(nextFlowY) < 0.004 ? 0.0 : nextFlowY;
+        }
+
+        // Decay directional horizontal tab wave smoothly toward 0
+        if (st.flowX !== 0.0) {
+            st.flowX *= Math.pow(0.90, dt60);
+            if (Math.abs(st.flowX) < 0.005) {
+                st.flowX = 0.0;
+            } else {
+                st.wavePos = st.flowX > 0 ? Math.min(1.2, st.wavePos + dt * 2.4) : Math.max(-0.2, st.wavePos - dt * 2.4);
+            }
+        }
+
+        // Decay OSD horizontal level glow & notification downward pulse
+        if (root.isOsdActive && root.auroraMotionReactiveVal) {
+            st.osdPulse = Math.max(st.osdPulse * Math.pow(0.93, dt60), 0.72);
+        } else if (st.osdPulse > 0.0) {
+            st.osdPulse = st.osdPulse < 0.01 ? 0.0 : st.osdPulse * Math.pow(0.86, dt60);
+        }
+        if (st.notifPulse > 0.0) {
+            st.notifPulse = (!root.auroraMotionReactiveVal || st.notifPulse < 0.01) ? 0.0 : st.notifPulse * Math.pow(0.94, dt60);
+        }
+
+        // Dynamic phase velocity scaled by user speed multiplier
+        var speedMult = Math.max(0.1, root.auroraSpeedVal);
+        var speed = (0.095
+            + 0.025 * st.breath
+            + 0.065 * root.auroraIntensity
+            + 0.28 * st.audio
+            + 0.22 * rawHigh
+            + 0.30 * st.beat
+            + 0.30 * st.motion) * speedMult;
+        st.phase = (st.phase + dt * speed) % 2.0;
+
+        // Gentle cross-notch audio flow (bass pushes down/out, treble vs bass balance sways horizontally)
+        if (st.audio > 0.04 || st.beat > 0.04) {
+            var audioFlowX = Math.max(-0.45, Math.min(0.45, (rawHigh - rawBass) * 0.85));
+            var audioFlowY = Math.min(0.42, st.beat * 0.55 + st.audio * 0.18);
+            if (Math.abs(st.flowX) < 0.45) {
+                st.flowX += (audioFlowX - st.flowX) * (1.0 - Math.pow(0.88, dt60));
+            }
+            if (!isMorphing) {
+                st.flowY += (audioFlowY - st.flowY) * (1.0 - Math.pow(0.90, dt60));
+            }
+        }
+
+        // Quantized commit: avoid unnecessary GPU uniform uploads & JS vector4d allocations
+        if (Math.abs(root.auroraPhase - st.phase) >= 0.0008 || (st.phase < root.auroraPhase)) {
+            root.auroraPhase = st.phase;
+        }
+        if (Math.abs(root.auroraAudioLevel - st.audio) >= 0.004 || (st.audio === 0.0 && root.auroraAudioLevel !== 0.0)) {
+            root.auroraAudioLevel = st.audio;
+        }
+        if (Math.abs(root.auroraBeatLevel - st.beat) >= 0.004 || (st.beat === 0.0 && root.auroraBeatLevel !== 0.0)) {
+            root.auroraBeatLevel = st.beat;
+        }
+        if (Math.abs(root.auroraMotionLevel - st.motion) >= 0.004 || (st.motion === 0.0 && root.auroraMotionLevel !== 0.0)) {
+            root.auroraMotionLevel = st.motion;
+        }
+        if (Math.abs(st.lastWaveX - st.flowX) >= 0.004 || Math.abs(st.lastWaveY - st.flowY) >= 0.004
+            || Math.abs(st.lastWavePos - st.wavePos) >= 0.004 || Math.abs(st.lastBreath - st.breath) >= 0.004) {
+            st.lastWaveX = st.flowX;
+            st.lastWaveY = st.flowY;
+            st.lastWavePos = st.wavePos;
+            st.lastBreath = st.breath;
+            root.auroraWave = Qt.vector4d(st.flowX, st.flowY, st.wavePos, st.breath);
+        }
+        if (Math.abs(st.lastPulseX - st.osdPos) >= 0.004 || Math.abs(st.lastPulseY - st.osdPulse) >= 0.004
+            || Math.abs(st.lastPulseZ - st.notifPulse) >= 0.004 || Math.abs(st.lastPulseW - st.ripple) >= 0.006) {
+            st.lastPulseX = st.osdPos;
+            st.lastPulseY = st.osdPulse;
+            st.lastPulseZ = st.notifPulse;
+            st.lastPulseW = st.ripple;
+            root.auroraPulse = Qt.vector4d(st.osdPos, st.osdPulse, st.notifPulse, st.ripple);
+        }
+
+        // Shift dynamically between 60 FPS FrameAnimation (active) and calm Timer (idle, zero VSync wakeups)
+        var highRate = isMorphing || st.motion > 0.01 || Math.abs(st.flowX) > 0.01 || st.osdPulse > 0.01 || st.notifPulse > 0.01 || st.beat > 0.10 || st.audio > 0.14 || root.isAudioActive;
+        if (root.auroraNeedsHighRate !== highRate) {
+            root.auroraNeedsHighRate = highRate;
+        }
+    }
+
+    // Packed shader uniforms (single update per frame, shared by both ShaderEffects)
+    property real auroraPhase: 0.0
+    property real auroraAudioLevel: 0.0
+    property real auroraBeatLevel: 0.0
+    property real auroraMotionLevel: 0.0
+    property vector4d auroraWave: Qt.vector4d(0.0, 0.0, 0.5, 0.5)
+    property vector4d auroraPulse: Qt.vector4d(0.5, 0.0, 0.0, 0.0)
+    readonly property real auroraEffectiveEar: (root.drippingEarsVal && root.effectiveEarSize > 0) ? Math.round(root.effectiveEarSize) : 0.0
+    readonly property real auroraRimPad: 16.0
+    readonly property bool auroraIsActiveState: (root.isExpanded || root.isAnyDrawerOpen || root.isOsdActive || root.isWorkspaceActive || root.isVisualizerMode)
+    readonly property real auroraIdleFadeTarget: (root.auroraEnabledVal && (root.auroraIdleVisibleVal || root.auroraIsActiveState)) ? 1.0 : 0.0
+    property real auroraIdleFade: root.auroraIdleFadeTarget
+    Behavior on auroraIdleFade {
+        NumberAnimation { duration: 320; easing.type: Easing.OutQuad }
+    }
+    readonly property bool auroraShaderVisible: root.auroraEnabledVal && root.auroraIdleFade > 0.005
+    readonly property vector4d auroraCfgVec: Qt.vector4d(
+        root.auroraIntensityVal * root.auroraIdleFade,
+        root.auroraRimEnabledVal ? 1.0 : 0.0,
+        root.auroraRimOpacityVal,
+        root.auroraRimThicknessVal
+    )
+    readonly property vector4d auroraCometVec: Qt.vector4d(
+        root.auroraCometEnabledVal ? 1.0 : 0.0,
+        root.auroraCometFlareVal * root.auroraIdleFade,
+        1.0,
+        1.0
+    )
+
+    readonly property real auroraTargetIntensity: (root.isExpanded || root.isAnyDrawerOpen || root.isOsdActive || root.isWorkspaceActive)
+        ? 1.0
+        : (root.isVisualizerMode ? 0.55 : 0.0)
+    property real auroraIntensity: root.auroraTargetIntensity
+    Behavior on auroraIntensity {
+        NumberAnimation { duration: 280; easing.type: Easing.OutQuad }
+    }
+
+    // Two-gear pacing: 60 FPS FrameAnimation only when active/audio/60fps; zero VSync wakeups in calm/30fps mode
+    readonly property bool _useFrameAnim: root.auroraShaderVisible && (root.auroraFpsModeVal === "60" || (root.auroraFpsModeVal !== "30" && (root.auroraNeedsHighRate || root.isAudioActive || root.isExpanded || root.isAnyDrawerOpen || root.isOsdActive)))
+
+    FrameAnimation {
+        id: auroraAnim
+        running: root._useFrameAnim
+        onTriggered: root._stepAurora(Math.min(frameTime, 0.05))
+    }
+
+    Timer {
+        id: auroraCalmTimer
+        interval: root.auroraFpsModeVal === "30" ? 33 : 45
+        repeat: true
+        running: root.auroraShaderVisible && !root._useFrameAnim
+        onTriggered: root._stepAurora(interval * 0.001)
+    }
 
     // =========================================================================
     // 3. HARDWARE LEVELS & HYPRLAND WORKSPACES
@@ -616,6 +923,23 @@ FocusScope {
                     if (data.shadow_radius !== undefined) root.shadowRadiusVal = data.shadow_radius;
                     if (data.shadow_y_offset !== undefined) root.shadowYOffsetVal = data.shadow_y_offset;
                     if (data.shadow_spread !== undefined) root.shadowSpreadVal = data.shadow_spread;
+                    if (data.aurora_enabled !== undefined) root.auroraEnabledVal = data.aurora_enabled;
+                    if (data.aurora_idle_visible !== undefined) root.auroraIdleVisibleVal = data.aurora_idle_visible;
+                    if (data.aurora_color_mode !== undefined) root.auroraColorModeVal = data.aurora_color_mode;
+                    if (data.aurora_custom_color !== undefined) root.auroraCustomColorVal = data.aurora_custom_color;
+                    if (data.aurora_intensity !== undefined) root.auroraIntensityVal = data.aurora_intensity;
+                    if (data.aurora_speed !== undefined) root.auroraSpeedVal = data.aurora_speed;
+                    if (data.aurora_rim_enabled !== undefined) root.auroraRimEnabledVal = data.aurora_rim_enabled;
+                    if (data.aurora_rim_opacity !== undefined) root.auroraRimOpacityVal = data.aurora_rim_opacity;
+                    if (data.aurora_rim_thickness !== undefined) root.auroraRimThicknessVal = data.aurora_rim_thickness;
+                    if (data.aurora_comet_enabled !== undefined) root.auroraCometEnabledVal = data.aurora_comet_enabled;
+                    if (data.aurora_comet_flare !== undefined) root.auroraCometFlareVal = data.aurora_comet_flare;
+                    if (data.aurora_breath_enabled !== undefined) root.auroraBreathEnabledVal = data.aurora_breath_enabled;
+                    if (data.aurora_breath_speed !== undefined) root.auroraBreathSpeedVal = data.aurora_breath_speed;
+                    if (data.aurora_audio_reactive !== undefined) root.auroraAudioReactiveVal = data.aurora_audio_reactive;
+                    if (data.aurora_audio_gain !== undefined) root.auroraAudioGainVal = data.aurora_audio_gain;
+                    if (data.aurora_motion_reactive !== undefined) root.auroraMotionReactiveVal = data.aurora_motion_reactive;
+                    if (data.aurora_fps_mode !== undefined) root.auroraFpsModeVal = data.aurora_fps_mode;
                 } catch (e) {
                     console.log("Error loading notch settings:", e);
                 }
@@ -629,13 +953,21 @@ FocusScope {
 
     property string timeStr: ""
     function updateClock() {
-        root.timeStr = Qt.formatDateTime(new Date(), root.clockFormatVal);
+        var now = new Date();
+        root.timeStr = Qt.formatDateTime(now, root.clockFormatVal);
+        // Align next tick to exact minute boundary (60x fewer wakeups than 1s polling)
+        var msToNextMin = 60000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 60;
+        clockTimer.interval = Math.max(500, msToNextMin);
+        clockTimer.restart();
     }
 
+    onClockFormatValChanged: updateClock()
+
     Timer {
-        interval: 1000
+        id: clockTimer
+        interval: 60000
         running: true
-        repeat: true
+        repeat: false
         onTriggered: root.updateClock()
     }
 
@@ -655,10 +987,13 @@ FocusScope {
     // 6. AUDIO VISUALIZER & HARDWARE STATE MONITORS
     // =========================================================================
 
+    readonly property bool needsAudioStream: root.visualizerEnabledVal || (root.auroraEnabledVal && root.auroraAudioReactiveVal)
+
     Process {
         id: visualizerProc
         command: ["python3", Quickshell.shellDir + "/scripts/notch/stream_audio_visualizer.py"]
-        running: root.visualizerEnabledVal && !root.isExpanded && !root.isOsdActive && !root.isNotifMenuOpen && !root.isWorkspaceActive && root.isPlaying
+        // Keep live audio stream running when either compact visualizer or audio-reactive Aurora is enabled
+        running: root.needsAudioStream
         onRunningChanged: {
             if (!running) {
                 root.isAudioActive = false;
@@ -668,7 +1003,7 @@ FocusScope {
             }
         }
         onExited: function(exitCode, exitStatus) {
-            if (root.visualizerEnabledVal && !root.isExpanded && !root.isOsdActive && !root.isNotifMenuOpen && !root.isWorkspaceActive && root.isPlaying) {
+            if (root.needsAudioStream) {
                 visRestartTimer.restart();
             }
         }
@@ -678,8 +1013,10 @@ FocusScope {
                     var obj = JSON.parse(data.trim());
                     if (obj.bars) {
                         root.visualizerBars = obj.bars;
-                        root.visualizerFrame = obj.bars;
                         var isAct = obj.active === true;
+                        if (root.showVisualizer || root.isVisualizerActive) {
+                            root.visualizerFrame = obj.bars;
+                        }
                         if (isAct) {
                             root.isAudioActive = true;
                             root.triggerVisualizerPopup();
@@ -698,9 +1035,9 @@ FocusScope {
         interval: 150
         repeat: false
         onTriggered: {
-            if (root.visualizerEnabledVal && !root.isExpanded && !root.isOsdActive && !root.isNotifMenuOpen && !root.isWorkspaceActive && root.isPlaying) {
+            if (root.needsAudioStream) {
                 visualizerProc.running = Qt.binding(function() {
-                    return root.visualizerEnabledVal && !root.isExpanded && !root.isOsdActive && !root.isNotifMenuOpen && !root.isWorkspaceActive && root.isPlaying;
+                    return root.needsAudioStream;
                 });
             } else {
                 visualizerProc.running = false;
@@ -724,45 +1061,164 @@ FocusScope {
     property real netRxSpeed: 0
     property real netTxSpeed: 0
     property var netHistory: [12, 18, 8, 25, 14, 30, 20]
+    property var _sysPrev: ({ t: 0, cpuTotal: 0, cpuIdle: 0, rx: 0, tx: 0 })
 
+    // Native in-process kernel telemetry (zero Python forks per tick)
+    FileView { id: procStatFile; path: "/proc/stat"; blockLoading: true; preload: false }
+    FileView { id: procMemFile; path: "/proc/meminfo"; blockLoading: true; preload: false }
+    FileView { id: procNetFile; path: "/proc/net/dev"; blockLoading: true; preload: false }
+
+    function _parseProcStat() {
+        procStatFile.reload();
+        procStatFile.waitForJob();
+        var txt = procStatFile.text();
+        if (!txt) return null;
+        var nl = txt.indexOf("\n");
+        var line = nl >= 0 ? txt.substring(0, nl) : txt;
+        var parts = line.trim().split(/\s+/);
+        if (parts.length < 5) return null;
+        var total = 0;
+        for (var i = 1; i < parts.length; i++) {
+            var v = parseFloat(parts[i]);
+            if (!isNaN(v)) total += v;
+        }
+        var idle = (parseFloat(parts[4]) || 0) + (parseFloat(parts[5]) || 0);
+        return { total: total, idle: idle };
+    }
+
+    function _parseProcMem() {
+        procMemFile.reload();
+        procMemFile.waitForJob();
+        var txt = procMemFile.text();
+        if (!txt) return -1;
+        var total = 0, avail = -1, free = 0, buffers = 0, cached = 0;
+        var lines = txt.split("\n");
+        for (var i = 0; i < lines.length; i++) {
+            var l = lines[i];
+            if (l.startsWith("MemTotal:")) total = parseFloat(l.substring(9)) || 0;
+            else if (l.startsWith("MemAvailable:")) avail = parseFloat(l.substring(13)) || 0;
+            else if (l.startsWith("MemFree:")) free = parseFloat(l.substring(8)) || 0;
+            else if (l.startsWith("Buffers:")) buffers = parseFloat(l.substring(8)) || 0;
+            else if (l.startsWith("Cached:")) cached = parseFloat(l.substring(7)) || 0;
+            if (total > 0 && avail >= 0) break;
+        }
+        if (total <= 0) return -1;
+        if (avail < 0) avail = free + buffers + cached;
+        return Math.max(0, Math.min(100, Math.floor(((total - avail) / total) * 100)));
+    }
+
+    function _parseProcNet() {
+        procNetFile.reload();
+        procNetFile.waitForJob();
+        var txt = procNetFile.text();
+        if (!txt) return null;
+        var rx = 0, tx = 0;
+        var lines = txt.split("\n");
+        for (var i = 2; i < lines.length; i++) {
+            var line = lines[i];
+            var colon = line.indexOf(":");
+            if (colon < 0) continue;
+            var iface = line.substring(0, colon).trim();
+            if (iface === "lo" || iface === "") continue;
+            var cols = line.substring(colon + 1).trim().split(/\s+/);
+            if (cols.length >= 9) {
+                rx += parseFloat(cols[0]) || 0;
+                tx += parseFloat(cols[8]) || 0;
+            }
+        }
+        return { rx: rx, tx: tx };
+    }
+
+    function sampleSystemStats() {
+        var nowMs = Date.now();
+        var cpuS = root._parseProcStat();
+        var netS = root._parseProcNet();
+        var ramPct = root._parseProcMem();
+        if (ramPct >= 0) {
+            root.ramUsage = ramPct;
+            var ramArr = root.ramHistory.slice();
+            ramArr.push(ramPct);
+            if (ramArr.length > 20) ramArr.shift();
+            root.ramHistory = ramArr;
+        }
+        if (!cpuS || !netS) return;
+
+        var prev = root._sysPrev;
+        var dt = (nowMs - prev.t) * 0.001;
+        if (prev.t > 0 && dt >= 0.1 && dt <= 15.0) {
+            var totalDiff = cpuS.total - prev.cpuTotal;
+            var idleDiff = cpuS.idle - prev.cpuIdle;
+            if (totalDiff > 0) {
+                root.cpuUsage = Math.max(0, Math.min(100, Math.floor((1.0 - (idleDiff / totalDiff)) * 100)));
+                var cpuArr = root.cpuHistory.slice();
+                cpuArr.push(root.cpuUsage);
+                if (cpuArr.length > 20) cpuArr.shift();
+                root.cpuHistory = cpuArr;
+            }
+            if (netS.rx >= prev.rx && netS.tx >= prev.tx) {
+                root.netRxSpeed = Math.floor((netS.rx - prev.rx) / dt);
+                root.netTxSpeed = Math.floor((netS.tx - prev.tx) / dt);
+                var netArr = root.netHistory.slice();
+                var netNorm = Math.min(100, Math.round((root.netRxSpeed + root.netTxSpeed) / (1024 * 1024) * 10));
+                netArr.push(netNorm);
+                if (netArr.length > 20) netArr.shift();
+                root.netHistory = netArr;
+            }
+        } else {
+            // Fast 200ms second sample on initial Stats open so real CPU/Net appear immediately
+            sysInitDeltaTimer.restart();
+        }
+        prev.t = nowMs;
+        prev.cpuTotal = cpuS.total;
+        prev.cpuIdle = cpuS.idle;
+        prev.rx = netS.rx;
+        prev.tx = netS.tx;
+    }
+
+    function refreshStatsTab() {
+        root.sampleSystemStats();
+        if (!diskUsageProc.running) diskUsageProc.running = true;
+    }
+
+    Timer {
+        id: sysInitDeltaTimer
+        interval: 200
+        repeat: false
+        onTriggered: if (root.isExpanded && root.currentPage === 3) root.sampleSystemStats()
+    }
+
+    Timer {
+        id: sysStatsTimer
+        interval: root.sysStatsIntervalVal
+        repeat: true
+        running: root.isExpanded && root.currentPage === 3
+        onTriggered: root.sampleSystemStats()
+    }
+
+    // One-shot disk usage check on Stats tab open, refreshed every 60s while visible
     Process {
-        id: sysScanner
-        command: ["python3", Quickshell.shellDir + "/scripts/desktop/get_system_info.py"]
+        id: diskUsageProc
+        command: ["df", "-P", "/"]
         stdout: StdioCollector {
             onStreamFinished: {
-                try {
-                    var data = JSON.parse(this.text);
-                    root.cpuUsage = data.cpu || 0;
-                    root.ramUsage = data.ram || 0;
-                    root.diskUsage = data.disk || 0;
-                    root.netRxSpeed = data.net_rx || 0;
-                    root.netTxSpeed = data.net_tx || 0;
-
-                    var cpuArr = root.cpuHistory.slice();
-                    cpuArr.push(root.cpuUsage);
-                    if (cpuArr.length > 20) cpuArr.shift();
-                    root.cpuHistory = cpuArr;
-
-                    var ramArr = root.ramHistory.slice();
-                    ramArr.push(root.ramUsage);
-                    if (ramArr.length > 20) ramArr.shift();
-                    root.ramHistory = ramArr;
-
-                    var netArr = root.netHistory.slice();
-                    var netNorm = Math.min(100, Math.round((root.netRxSpeed + root.netTxSpeed) / (1024 * 1024) * 10));
-                    netArr.push(netNorm);
-                    if (netArr.length > 20) netArr.shift();
-                    root.netHistory = netArr;
-                } catch (e) {}
+                var lines = this.text.trim().split("\n");
+                if (lines.length >= 2) {
+                    var cols = lines[1].trim().split(/\s+/);
+                    if (cols.length >= 5) {
+                        var pct = parseInt(cols[4], 10);
+                        if (!isNaN(pct)) root.diskUsage = Math.max(0, Math.min(100, pct));
+                    }
+                }
             }
         }
     }
 
     Timer {
-        interval: root.sysStatsIntervalVal
+        id: diskPollTimer
+        interval: 60000
         repeat: true
         running: root.isExpanded && root.currentPage === 3
-        onTriggered: if (!sysScanner.running) sysScanner.running = true
+        onTriggered: if (!diskUsageProc.running) diskUsageProc.running = true
     }
 
     // =========================================================================
@@ -852,35 +1308,117 @@ FocusScope {
         }
     }
 
+    // Auto-discovered sysfs paths (100% portable, resolved once at startup)
+    property string _backlightDir: ""
+    property real _backlightMax: 0
+    property string _batteryDir: ""
+
     Process {
-        id: deviceLevelsProc
-        command: ["python3", Quickshell.shellDir + "/scripts/desktop/get_device_levels.py"]
+        id: hwPathDiscoverProc
+        running: true
+        command: ["sh", "-c", "bl=$(ls -d /sys/class/backlight/* 2>/dev/null | head -n1); bat=$(ls -d /sys/class/power_supply/BAT* 2>/dev/null | head -n1); if [ -z \"$bat\" ]; then for p in /sys/class/power_supply/*; do [ \"$(cat \"$p/type\" 2>/dev/null)\" = \"Battery\" ] && { bat=\"$p\"; break; }; done; fi; printf '%s|%s\\n' \"$bl\" \"$bat\""]
         stdout: StdioCollector {
             onStreamFinished: {
-                try {
-                    var data = JSON.parse(this.text);
-                    if (data.volume !== null && data.volume !== undefined) root.volumeLevel = data.volume;
-                    if (data.volume_muted !== undefined) root.volumeMuted = data.volume_muted;
-                    if (data.mic !== null && data.mic !== undefined) root.micLevel = data.mic;
-                    if (data.mic_muted !== undefined) root.micMuted = data.mic_muted;
-                    if (data.brightness !== null && data.brightness !== undefined) root.brightnessLevel = data.brightness;
-                    if (data.battery !== null && data.battery !== undefined) root.batteryLevel = data.battery;
-                    if (data.battery_status) root.batteryStatus = data.battery_status;
-                } catch (e) {}
+                var raw = this.text.trim();
+                var sep = raw.indexOf("|");
+                if (sep >= 0) {
+                    root._backlightDir = raw.substring(0, sep);
+                    root._batteryDir = raw.substring(sep + 1);
+                    if (root._backlightDir !== "") {
+                        blMaxFile.reload();
+                        blMaxFile.waitForJob();
+                        var mx = parseFloat(blMaxFile.text().trim());
+                        if (!isNaN(mx) && mx > 0) root._backlightMax = mx;
+                    }
+                    root.refreshSysfsLevels();
+                }
+            }
+        }
+    }
+
+    // Native in-process FileView reads for backlight & battery (zero forks)
+    FileView { id: blCurFile; path: root._backlightDir !== "" ? root._backlightDir + "/brightness" : ""; blockLoading: true; preload: false }
+    FileView { id: blMaxFile; path: root._backlightDir !== "" ? root._backlightDir + "/max_brightness" : ""; blockLoading: true; preload: false }
+    FileView { id: batCapFile; path: root._batteryDir !== "" ? root._batteryDir + "/capacity" : ""; blockLoading: true; preload: false }
+    FileView { id: batStatFile; path: root._batteryDir !== "" ? root._batteryDir + "/status" : ""; blockLoading: true; preload: false }
+
+    function refreshSysfsLevels() {
+        if (root._backlightDir !== "" && root._backlightMax > 0) {
+            blCurFile.reload();
+            blCurFile.waitForJob();
+            var cur = parseFloat(blCurFile.text().trim());
+            if (!isNaN(cur)) {
+                root.brightnessLevel = Math.max(0, Math.min(100, Math.round((cur / root._backlightMax) * 100)));
+            }
+        }
+        if (root._batteryDir !== "") {
+            batCapFile.reload();
+            batStatFile.reload();
+            batCapFile.waitForJob();
+            batStatFile.waitForJob();
+            var cap = parseInt(batCapFile.text().trim(), 10);
+            if (!isNaN(cap)) {
+                root.batteryLevel = Math.max(0, Math.min(100, cap));
+            }
+            var st = batStatFile.text().trim();
+            if (st !== "") root.batteryStatus = st;
+        }
+    }
+
+    function _parseWpctl(out) {
+        if (!out) return null;
+        var muted = out.indexOf("[MUTED]") !== -1;
+        var parts = out.trim().split(/\s+/);
+        for (var i = 0; i < parts.length; i++) {
+            var v = parseFloat(parts[i]);
+            if (!isNaN(v)) {
+                return { level: Math.round(v * 100), muted: muted };
+            }
+        }
+        return null;
+    }
+
+    // Direct parallel wpctl queries (zero Python interpreter startup overhead)
+    Process {
+        id: wpctlVolProc
+        command: ["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var res = root._parseWpctl(this.text);
+                if (res) {
+                    root.volumeLevel = res.level;
+                    root.volumeMuted = res.muted;
+                }
+            }
+        }
+    }
+
+    Process {
+        id: wpctlMicProc
+        command: ["wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var res = root._parseWpctl(this.text);
+                if (res) {
+                    root.micLevel = res.level;
+                    root.micMuted = res.muted;
+                }
             }
         }
     }
 
     Timer {
         id: devicePollTimer
-        interval: (root.isExpanded || root.isOsdActive || root.isAudioMenuOpen) ? 2000 : 12000
+        interval: (root.isExpanded || root.isOsdActive || root.isAudioMenuOpen) ? 8000 : 30000
         repeat: true
         running: true
         onTriggered: root.refreshDeviceLevels()
     }
 
     function refreshDeviceLevels() {
-        if (!deviceLevelsProc.running) deviceLevelsProc.running = true;
+        root.refreshSysfsLevels();
+        if (!wpctlVolProc.running) wpctlVolProc.running = true;
+        if (!wpctlMicProc.running) wpctlMicProc.running = true;
     }
 
     // Power Menu State
@@ -896,6 +1434,14 @@ FocusScope {
     property bool appsTabAlive: false
 
     onCurrentPageChanged: {
+        var st = root._auroraState;
+        var dir = root.currentPage >= st.prevPage ? 1.0 : -1.0;
+        st.prevPage = root.currentPage;
+        if (root.isExpanded && root.auroraMotionReactiveVal) {
+            st.motion = Math.max(st.motion, 0.72);
+            st.flowX = dir;
+            st.wavePos = dir > 0 ? 0.0 : 1.0;
+        }
         if (root.currentPage === 1) {
             appsUnloadTimer.stop();
             root.appsTabAlive = true;
@@ -903,7 +1449,7 @@ FocusScope {
             wallsUnloadTimer.stop();
             root.wallsTabAlive = true;
         } else if (root.currentPage === 3) {
-            sysScanner.running = true;
+            root.refreshStatsTab();
         }
         if (root.currentPage !== 1 && root.appsTabAlive) appsUnloadTimer.restart();
         if (root.currentPage !== 2 && root.wallsTabAlive) wallsUnloadTimer.restart();
@@ -1182,125 +1728,110 @@ FocusScope {
     }
 
     // =========================================================================
-    // 10. VISUAL PRESENTATION & GEOMETRY (DROP SHADOW & DRIPPING INVERTED EARS)
+    // 10. VISUAL PRESENTATION & GEOMETRY (DRIPPING INVERTED EARS)
     // =========================================================================
 
     component InvertedEarCanvas: Canvas {
         id: earRoot
         property bool isRight: false
+        // Overlap 2px underneath notchBox (z: -1) so fractional widths never expose a 1px seam
+        readonly property int seamOverlap: 2
+        readonly property int earW: Math.max(1, Math.round(root.effectiveEarSize))
+        property int _lastPaintedW: -1
 
-        width: Math.max(1, Math.round(root.effectiveEarSize))
-        height: Math.max(1, Math.round(root.effectiveEarSize))
+        function scheduleEarPaint() {
+            if (visible && earW !== _lastPaintedW) {
+                _lastPaintedW = earW;
+                requestPaint();
+            }
+        }
+
+        width: earW + seamOverlap
+        height: earW
         canvasSize: Qt.size(width, height)
         renderTarget: Canvas.FramebufferObject
         visible: root.drippingEarsVal && root.effectiveEarSize > 0
 
         onPaint: {
             var ctx = getContext("2d");
+            var r = earRoot.earW;
+            var ov = earRoot.seamOverlap;
             var w = width;
             var h = height;
             ctx.clearRect(0, 0, w, h);
             ctx.fillStyle = Style.background;
             ctx.beginPath();
             if (earRoot.isRight) {
-                ctx.moveTo(w, 0);
-                ctx.lineTo(0, 0);
-                ctx.lineTo(0, h);
-                ctx.arcTo(0, 0, w, 0, w);
-            } else {
+                // Solid overlap strip [0..ov] under notchBox, then concave ear [ov..ov+r]
                 ctx.moveTo(0, 0);
-                ctx.lineTo(w, 0);
-                ctx.lineTo(w, h);
-                ctx.arcTo(w, 0, 0, 0, w);
+                ctx.lineTo(ov + r, 0);
+                ctx.arc(ov + r, r, r, Math.PI * 1.5, Math.PI, true);
+                ctx.lineTo(0, r);
+            } else {
+                // Concave ear [0..r], then solid overlap strip [r..r+ov] under notchBox
+                ctx.moveTo(r + ov, 0);
+                ctx.lineTo(0, 0);
+                ctx.arc(0, r, r, Math.PI * 1.5, 0, false);
+                ctx.lineTo(r + ov, r);
             }
             ctx.closePath();
             ctx.fill();
         }
 
-        onWidthChanged: if (visible) requestPaint()
-        onHeightChanged: if (visible) requestPaint()
-        onVisibleChanged: if (visible) requestPaint()
-        Component.onCompleted: if (visible) requestPaint()
-
-        Connections {
-            target: root
-            function onEarSizeChanged() { if (earRoot.visible) earRoot.requestPaint(); }
-            function onEffectiveEarSizeChanged() { if (earRoot.visible) earRoot.requestPaint(); }
-            function onDrippingEarsValChanged() { if (earRoot.visible) earRoot.requestPaint(); }
-        }
-    }
-
-    Item {
-        id: shadowProxy
-        z: -1
-        width: shadowRect.width + (root.drippingEarsVal && root.effectiveEarSize > 0 ? Math.round(root.effectiveEarSize) * 2 : 0)
-        height: shadowRect.height
-        anchors.top: notchBox.top
-        anchors.horizontalCenter: notchBox.horizontalCenter
-        visible: false
-
-        InvertedEarCanvas {
-            id: shadowEarLeft
-            isRight: false
-            anchors.top: parent.top
-            anchors.right: shadowRect.left
-        }
-
-        InvertedEarCanvas {
-            id: shadowEarRight
-            isRight: true
-            anchors.top: parent.top
-            anchors.left: shadowRect.right
-        }
-
-        Rectangle {
-            id: shadowRect
-            anchors.top: parent.top
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: notchBox.width
-            height: notchBox.height
-            color: Style.background
-            bottomLeftRadius: notchBox.bottomLeftRadius
-            bottomRightRadius: notchBox.bottomRightRadius
-            topLeftRadius: 0
-            topRightRadius: 0
-        }
-    }
-
-    DropShadow {
-        id: notchShadow
-        z: -1
-        anchors.fill: shadowProxy
-        source: shadowProxy
-        radius: Math.max(0, root.shadowRadiusVal)
-        samples: Math.min(32, Math.max(9, Math.round(root.shadowRadiusVal * 1.5 + 1)))
-        color: root.resolvedShadowColor
-        verticalOffset: Math.max(0, root.shadowYOffsetVal)
-        horizontalOffset: 0
-        spread: Math.max(0.0, Math.min(1.0, root.shadowSpreadVal))
-        cached: false
-        visible: root.shadowEnabledVal && root.shadowOpacityVal > 0.001 && root.shadowRadiusVal > 0
-
-        Behavior on color { ColorAnimation { duration: Style.animNormal } }
-        Behavior on radius { NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
-        Behavior on verticalOffset { NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
-        Behavior on spread { NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
+        onEarWChanged: scheduleEarPaint()
+        onVisibleChanged: { if (visible) { _lastPaintedW = -1; scheduleEarPaint(); } }
+        Component.onCompleted: scheduleEarPaint()
     }
 
     InvertedEarCanvas {
         id: earCanvasLeft
-        z: 10
+        z: -1
         isRight: false
         anchors.top: notchBox.top
         anchors.right: notchBox.left
+        anchors.rightMargin: -seamOverlap
     }
 
     InvertedEarCanvas {
         id: earCanvasRight
-        z: 10
+        z: -1
         isRight: true
         anchors.top: notchBox.top
         anchors.left: notchBox.right
+        anchors.leftMargin: -seamOverlap
+    }
+
+    // Unified pass: seamless ear bloom + subtle base rim + comet arc + halo (eliminates 3rd GPU ShaderEffect)
+    ShaderEffect {
+        id: auroraRimEffect
+        z: 12
+        visible: root.auroraShaderVisible
+        anchors.top: notchBox.top
+        anchors.horizontalCenter: notchBox.horizontalCenter
+        width: notchBox.width + (root.auroraEffectiveEar + root.auroraRimPad) * 2
+        height: notchBox.height + root.auroraRimPad
+        fragmentShader: Qt.resolvedUrl("../shaders/notch_aurora.frag.qsb")
+        blending: true
+
+        property real u_time: root.auroraPhase
+        property real u_width: width
+        property real u_height: height
+        property real u_bodyW: notchBox.width
+        property real u_bodyH: notchBox.height
+        property real u_radius: notchBox.bottomLeftRadius
+        property real u_ear: root.auroraEffectiveEar
+        property real u_intensity: root.auroraIntensity
+        property real u_audio: root.auroraAudioLevel
+        property real u_beat: root.auroraBeatLevel
+        property real u_motion: root.auroraMotionLevel
+        property real u_mode: 1.0
+        property color u_colorDark: root.auroraColorDark
+        property color u_colorMid: root.auroraColorMid
+        property color u_colorBright: root.auroraColorBright
+        property vector4d u_wave: root.auroraWave
+        property vector4d u_pulse: root.auroraPulse
+        property vector4d u_auroraCfg: root.auroraCfgVec
+        property vector4d u_cometCfg: root.auroraCometVec
     }
 
     // =========================================================================
@@ -1368,6 +1899,37 @@ FocusScope {
                 epsilon: 0.20
                 mass: 1.0
             }
+        }
+
+        // Wallpaper-synced fBM aurora bloom inside notchBox (SDF-clipped to rounded bottom corners)
+        // Must stay at z: 0 (before content siblings) so it renders above notchBox's #000000 fill and behind UI
+        ShaderEffect {
+            id: auroraBloomEffect
+            z: 0
+            visible: root.auroraShaderVisible && root.auroraIntensityVal > 0.005
+            anchors.fill: parent
+            fragmentShader: Qt.resolvedUrl("../shaders/notch_aurora.frag.qsb")
+            blending: true
+
+            property real u_time: root.auroraPhase
+            property real u_width: width
+            property real u_height: height
+            property real u_bodyW: notchBox.width
+            property real u_bodyH: notchBox.height
+            property real u_radius: notchBox.bottomLeftRadius
+            property real u_ear: 0.0
+            property real u_intensity: root.auroraIntensity
+            property real u_audio: root.auroraAudioLevel
+            property real u_beat: root.auroraBeatLevel
+            property real u_motion: root.auroraMotionLevel
+            property real u_mode: 0.0
+            property color u_colorDark: root.auroraColorDark
+            property color u_colorMid: root.auroraColorMid
+            property color u_colorBright: root.auroraColorBright
+            property vector4d u_wave: root.auroraWave
+            property vector4d u_pulse: root.auroraPulse
+            property vector4d u_auroraCfg: root.auroraCfgVec
+            property vector4d u_cometCfg: root.auroraCometVec
         }
 
         // Global MouseArea handling expand, collapse & auto-close
