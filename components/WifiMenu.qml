@@ -205,36 +205,39 @@ FocusScope {
             }
 
             Text {
+                Layout.fillWidth: true
                 text: root.isPasswordPromptOpen ? "Enter Password" : "Wi-Fi Network"
                 font.family: Style.fontFamily
                 font.pixelSize: Style.fontSizeLarge
                 font.weight: Style.fontWeightBold
                 color: Style.textPrimary
+                elide: Text.ElideRight
             }
 
-            Item { Layout.fillWidth: true }
-
             Rectangle {
+                readonly property bool isRefreshing: wifiRescanner.running || wifiScanner.running || wifiToggler.running
                 width: 24; height: 24; radius: 12
                 color: wifiRefM.containsMouse ? Style.cardBgHover : Style.cardBg
-                border.color: Style.cardBorder
+                border.color: isRefreshing ? Style.accent : Style.cardBorder
                 border.width: 1
                 visible: !root.isPasswordPromptOpen && root.wifiPower
                 scale: wifiRefM.pressed ? 0.92 : (wifiRefM.containsMouse ? 1.06 : 1.0)
                 Behavior on scale { SpringAnimation { spring: 5.5; damping: 0.30; epsilon: Style.springScaleEpsilon } }
                 Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
+                Behavior on border.color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
                 M3Icon {
-                    id: wifiRefIcon
                     anchors.centerIn: parent
                     name: "restart_alt"
-                    size: 14
-                    color: (wifiRescanner.running || wifiScanner.running) ? Style.accent : Style.textPrimary
-                    transformOrigin: Item.Center
-                    RotationAnimation on rotation {
-                        running: wifiRescanner.running || wifiScanner.running || wifiToggler.running
-                        from: 0; to: 360; loops: Animation.Infinite; duration: Style.animSpinner
-                        onRunningChanged: if (!running) wifiRefIcon.rotation = 0
-                    }
+                    size: 13
+                    color: Style.textPrimary
+                    opacity: parent.isRefreshing ? 0.0 : 1.0
+                    Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutQuad } }
+                }
+                LoadingSpinner {
+                    anchors.centerIn: parent
+                    size: 13
+                    color: Style.accent
+                    running: parent.isRefreshing
                 }
                 MouseArea {
                     id: wifiRefM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -459,15 +462,21 @@ FocusScope {
                         anchors.leftMargin: 10; anchors.rightMargin: 8
                         spacing: 8
 
-                        M3Icon {
-                            id: wifiActiveIcon
-                            name: wifiToggler.running ? "restart_alt" : "wifi"
-                            color: Style.accent; size: 16
-                            transformOrigin: Item.Center
-                            RotationAnimation on rotation {
+                        Item {
+                            Layout.preferredWidth: 16
+                            Layout.preferredHeight: 16
+                            LoadingSpinner {
+                                anchors.centerIn: parent
+                                size: 15
+                                color: Style.accent
                                 running: wifiToggler.running
-                                from: 0; to: 360; loops: Animation.Infinite; duration: Style.animSpinner
-                                onRunningChanged: if (!running) wifiActiveIcon.rotation = 0
+                            }
+                            M3Icon {
+                                anchors.centerIn: parent
+                                name: "wifi"
+                                color: Style.accent; size: 16
+                                opacity: wifiToggler.running ? 0.0 : 1.0
+                                Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutQuad } }
                             }
                         }
 
@@ -527,17 +536,23 @@ FocusScope {
                     Column {
                         anchors.centerIn: parent
                         spacing: 8
-                        M3Icon {
-                            id: emptySpinIcon
+                        Item {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            name: !root.wifiPower ? "wifi_off" : "restart_alt"
-                            size: 30
-                            color: Style.textMuted
-                            transformOrigin: Item.Center
-                            RotationAnimation on rotation {
+                            width: 30; height: 30
+                            M3Icon {
+                                anchors.centerIn: parent
+                                name: "wifi_off"
+                                size: 30
+                                color: Style.textMuted
+                                opacity: !root.wifiPower ? 1.0 : 0.0
+                                Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutQuad } }
+                            }
+                            LoadingSpinner {
+                                anchors.centerIn: parent
+                                size: 24
+                                strokeWidth: 2.4
+                                color: Style.accent
                                 running: root.wifiPower && (wifiScanner.running || wifiRescanner.running)
-                                from: 0; to: 360; loops: Animation.Infinite; duration: Style.animSpinner
-                                onRunningChanged: if (!running) emptySpinIcon.rotation = 0
                             }
                         }
                         Text {
@@ -679,21 +694,28 @@ FocusScope {
                                 }
                             }
 
-                            M3Icon {
-                                id: rowStatusIcon
-                                name: isBusy ? "restart_alt" : (modelData.active ? "done" : (modelData.security ? "lock" : ""))
-                                color: (modelData.active || isBusy) ? Style.accent : (modelData.saved ? Style.textLight : Style.textMuted)
-                                size: 14
-                                Layout.preferredWidth: name !== "" ? 14 : 0
-                                opacity: name !== "" ? 1.0 : 0.0
+                            Item {
+                                readonly property bool showSlot: isBusy || modelData.active || modelData.security
+                                Layout.preferredWidth: showSlot ? 14 : 0
+                                Layout.preferredHeight: 14
+                                opacity: showSlot ? 1.0 : 0.0
                                 visible: Layout.preferredWidth > 0.5 || opacity > 0.01
                                 Behavior on Layout.preferredWidth { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
                                 Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutQuad } }
-                                transformOrigin: Item.Center
-                                RotationAnimation on rotation {
+
+                                LoadingSpinner {
+                                    anchors.centerIn: parent
+                                    size: 14
+                                    color: Style.accent
                                     running: isBusy
-                                    from: 0; to: 360; loops: Animation.Infinite; duration: Style.animSpinner
-                                    onRunningChanged: if (!running) rowStatusIcon.rotation = 0
+                                }
+                                M3Icon {
+                                    anchors.centerIn: parent
+                                    name: modelData.active ? "done" : "lock"
+                                    color: modelData.active ? Style.accent : (modelData.saved ? Style.textLight : Style.textMuted)
+                                    size: 14
+                                    opacity: (!isBusy && (modelData.active || modelData.security)) ? 1.0 : 0.0
+                                    Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutQuad } }
                                 }
                             }
                         }

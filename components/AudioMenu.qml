@@ -250,25 +250,28 @@ FocusScope {
             }
 
             Rectangle {
+                readonly property bool isRefreshing: audioProc.running || audioActionProc.running
                 width: 24; height: 24; radius: 12
                 color: rescanMA.containsMouse ? Style.cardBgHover : Style.cardBg
-                border.color: Style.cardBorder
+                border.color: isRefreshing ? Style.accent : Style.cardBorder
                 border.width: 1
                 scale: rescanMA.pressed ? 0.92 : (rescanMA.containsMouse ? 1.06 : 1.0)
                 Behavior on scale { SpringAnimation { spring: 5.5; damping: 0.30; epsilon: Style.springScaleEpsilon } }
                 Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
+                Behavior on border.color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
                 M3Icon {
-                    id: rescanIcon
                     anchors.centerIn: parent
                     name: "restart_alt"
-                    size: 14
+                    size: 13
                     color: Style.textPrimary
-                    transformOrigin: Item.Center
-                    RotationAnimation on rotation {
-                        running: audioProc.running || audioActionProc.running
-                        from: 0; to: 360; loops: Animation.Infinite; duration: Style.animSpinner
-                        onRunningChanged: if (!running) rescanIcon.rotation = 0
-                    }
+                    opacity: parent.isRefreshing ? 0.0 : 1.0
+                    Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutQuad } }
+                }
+                LoadingSpinner {
+                    anchors.centerIn: parent
+                    size: 13
+                    color: Style.accent
+                    running: parent.isRefreshing
                 }
                 MouseArea {
                     id: rescanMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
