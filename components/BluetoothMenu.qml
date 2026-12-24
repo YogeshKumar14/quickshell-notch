@@ -197,19 +197,19 @@ FocusScope {
             }
 
             Text {
-                text: btDiscoverer.running ? "Scanning Nearby..." : "Bluetooth"
+                Layout.fillWidth: true
+                text: "Bluetooth"
                 font.family: Style.fontFamily
                 font.pixelSize: Style.fontSizeLarge
                 font.weight: Style.fontWeightBold
                 color: Style.textPrimary
+                elide: Text.ElideRight
             }
 
-            Item { Layout.fillWidth: true }
-
-            // Scan Nearby Devices button
+            // Scan Nearby Devices button (fixed compact width + smooth pulse when active, zero overflow)
             Rectangle {
                 visible: root.btPower
-                implicitWidth: scanRow.implicitWidth + 14
+                Layout.preferredWidth: scanBtnLbl.implicitWidth + 32
                 height: 24; radius: 12
                 color: btDiscoverer.running
                     ? Style.itemBgActive
@@ -225,12 +225,21 @@ FocusScope {
                     anchors.centerIn: parent
                     spacing: 4
                     M3Icon {
+                        id: scanIcon
                         name: "radiowaves"
                         size: 12
                         color: btDiscoverer.running ? Style.accent : Style.textLight
+                        SequentialAnimation on opacity {
+                            running: btDiscoverer.running
+                            loops: Animation.Infinite
+                            NumberAnimation { to: 0.35; duration: 550; easing.type: Easing.InOutQuad }
+                            NumberAnimation { to: 1.0; duration: 550; easing.type: Easing.InOutQuad }
+                            onRunningChanged: if (!running) scanIcon.opacity = 1.0
+                        }
                     }
                     Text {
-                        text: btDiscoverer.running ? "Scanning" : "Scan"
+                        id: scanBtnLbl
+                        text: "Scan"
                         font.family: Style.fontFamily; font.pixelSize: Style.fontSizeCaption
                         font.weight: Style.fontWeightSemibold
                         color: btDiscoverer.running ? Style.accent : Style.textLight
@@ -243,28 +252,31 @@ FocusScope {
                 }
             }
 
-            // Refresh Snapshot button
+            // Refresh Snapshot button (crossfades cleanly to zero-wobble LoadingSpinner)
             Rectangle {
+                readonly property bool isRefreshing: btScanner.running || btToggler.running || btDiscoverer.running
                 width: 24; height: 24; radius: 12
                 color: btRefM.containsMouse ? Style.cardBgHover : Style.cardBg
-                border.color: Style.cardBorder
+                border.color: isRefreshing ? Style.accent : Style.cardBorder
                 border.width: 1
                 visible: root.btPower
                 scale: btRefM.pressed ? 0.92 : (btRefM.containsMouse ? 1.06 : 1.0)
                 Behavior on scale { SpringAnimation { spring: 5.5; damping: 0.30; epsilon: Style.springScaleEpsilon } }
                 Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
+                Behavior on border.color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
                 M3Icon {
-                    id: btRefIcon
                     anchors.centerIn: parent
                     name: "restart_alt"
-                    size: 14
+                    size: 13
                     color: Style.textPrimary
-                    transformOrigin: Item.Center
-                    RotationAnimation on rotation {
-                        running: btScanner.running || btToggler.running || btDiscoverer.running
-                        from: 0; to: 360; loops: Animation.Infinite; duration: Style.animSpinner
-                        onRunningChanged: if (!running) btRefIcon.rotation = 0
-                    }
+                    opacity: parent.isRefreshing ? 0.0 : 1.0
+                    Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutQuad } }
+                }
+                LoadingSpinner {
+                    anchors.centerIn: parent
+                    size: 13
+                    color: Style.accent
+                    running: parent.isRefreshing
                 }
                 MouseArea {
                     id: btRefM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -356,16 +368,10 @@ FocusScope {
                 anchors.fill: parent
                 anchors.leftMargin: 10; anchors.rightMargin: 10
                 spacing: 8
-                M3Icon {
-                    id: btActiveIcon
-                    name: "restart_alt"
-                    color: Style.accent; size: 15
-                    transformOrigin: Item.Center
-                    RotationAnimation on rotation {
-                        running: btToggler.running
-                        from: 0; to: 360; loops: Animation.Infinite; duration: Style.animSpinner
-                        onRunningChanged: if (!running) btActiveIcon.rotation = 0
-                    }
+                LoadingSpinner {
+                    size: 14
+                    color: Style.accent
+                    running: btToggler.running
                 }
                 Text {
                     text: (root.pendingAction === "pair" ? "Pairing " : (root.pendingAction === "remove" ? "Removing " : "Updating "))
@@ -546,21 +552,28 @@ FocusScope {
                         }
                     }
 
-                    M3Icon {
-                        id: devBusyIcon
-                        name: isBusy ? "restart_alt" : (modelData.connected ? "done" : "")
-                        color: Style.accent
-                        size: 14
-                        Layout.preferredWidth: name !== "" ? 14 : 0
-                        opacity: name !== "" ? 1.0 : 0.0
+                    Item {
+                        readonly property bool showSlot: isBusy || modelData.connected
+                        Layout.preferredWidth: showSlot ? 14 : 0
+                        Layout.preferredHeight: 14
+                        opacity: showSlot ? 1.0 : 0.0
                         visible: Layout.preferredWidth > 0.5 || opacity > 0.01
                         Behavior on Layout.preferredWidth { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
                         Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutQuad } }
-                        transformOrigin: Item.Center
-                        RotationAnimation on rotation {
+
+                        LoadingSpinner {
+                            anchors.centerIn: parent
+                            size: 14
+                            color: Style.accent
                             running: isBusy
-                            from: 0; to: 360; loops: Animation.Infinite; duration: Style.animSpinner
-                            onRunningChanged: if (!running) devBusyIcon.rotation = 0
+                        }
+                        M3Icon {
+                            anchors.centerIn: parent
+                            name: "done"
+                            color: Style.accent
+                            size: 14
+                            opacity: (!isBusy && modelData.connected) ? 1.0 : 0.0
+                            Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutQuad } }
                         }
                     }
                 }

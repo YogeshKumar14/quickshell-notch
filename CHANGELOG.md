@@ -4,6 +4,15 @@ All notable changes to QuickShell Top Notch are documented here.
 
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.8.2] - 2026-12-24
+
+### Added
+- **Zero-Wobble Loading Spinner**: Added reusable `components/LoadingSpinner.qml` (FBO-cached mathematically centered circular guide track + tapered 12-step comet arc rotated on the GPU) synced to `Style.accent`.
+
+### Fixed
+- **Bluetooth Scan Header Overflow**: Fixed `components/BluetoothMenu.qml` where clicking **Scan** expanded the title (`"Bluetooth"` → `"Scanning Nearby..."`) and button (`"Scan"` → `"Scanning"`) past the `320px` drawer width, clipping the close button, switch, and list labels without animation. Kept the title fixed with `elide: Text.ElideRight` (also applied to `components/WifiMenu.qml`) and switched the **Scan** button to a fixed width with a pulsing `radiowaves` icon and accent tint.
+- **Wobbling Loading Spinners**: Replaced all 8 optically asymmetric `restart_alt` spinning icons across `BluetoothMenu.qml`, `WifiMenu.qml`, and `AudioMenu.qml` with `LoadingSpinner`.
+
 ## [2.8.1] - 2026-12-24
 
 ### Fixed
