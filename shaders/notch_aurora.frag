@@ -229,7 +229,10 @@ void main() {
     // MODE 1 (Unified): Seamless Ear Bloom + Hairline Base Rim + Comet + Halo
     // Fast interior reject skips ~85% of pixels deep inside notchBox immediately
     // =========================================================================
-    if (px < halfW - 3.5 && py < bodyH - 3.5) {
+    // Fast interior reject: keeps side strips, bottom strip, and full rounded corner arcs exact at any radius
+    float rCorner = clamp(ubuf.u_radius, 0.0, min(halfW, bodyH * 0.5));
+    float safeMargin = rCorner + 3.5;
+    if (px < halfW - 3.5 && py < bodyH - 3.5 && (px < halfW - safeMargin || py < bodyH - safeMargin)) {
         fragColor = vec4(0.0);
         return;
     }

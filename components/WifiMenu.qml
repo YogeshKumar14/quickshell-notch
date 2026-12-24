@@ -44,7 +44,7 @@ FocusScope {
     opacity: isOpen ? 1.0 : 0.0
     visible: opacity > 0.01
 
-    Behavior on opacity { NumberAnimation { duration: root.isOpen ? Style.animNormal : 80; easing.type: Easing.OutQuad } }
+    Behavior on opacity { NumberAnimation { duration: root.isOpen ? 200 : 150; easing.type: Easing.OutQuad } }
 
     function applyPayload(data, fromAction) {
         if (!data) return;
@@ -220,6 +220,9 @@ FocusScope {
                 border.color: Style.cardBorder
                 border.width: 1
                 visible: !root.isPasswordPromptOpen && root.wifiPower
+                scale: wifiRefM.pressed ? 0.92 : (wifiRefM.containsMouse ? 1.06 : 1.0)
+                Behavior on scale { SpringAnimation { spring: 5.5; damping: 0.30; epsilon: Style.springScaleEpsilon } }
+                Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
                 M3Icon {
                     id: wifiRefIcon
                     anchors.centerIn: parent
@@ -250,6 +253,9 @@ FocusScope {
                 color: wifiCloseM.containsMouse ? Style.cardBgHover : Style.cardBg
                 border.color: Style.cardBorder
                 border.width: 1
+                scale: wifiCloseM.pressed ? 0.92 : (wifiCloseM.containsMouse ? 1.06 : 1.0)
+                Behavior on scale { SpringAnimation { spring: 5.5; damping: 0.30; epsilon: Style.springScaleEpsilon } }
+                Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
                 M3Icon {
                     anchors.centerIn: parent
                     name: "close"
@@ -268,13 +274,19 @@ FocusScope {
 
         // === Inline Error Banner ===
         Rectangle {
+            readonly property bool showErr: root.errorMsg !== ""
             Layout.fillWidth: true
-            height: 30
+            Layout.preferredHeight: showErr ? 30 : 0
+            opacity: showErr ? 1.0 : 0.0
+            clip: true
             radius: Style.radiusTile
             color: Qt.rgba(Style.danger.r, Style.danger.g, Style.danger.b, 0.14)
             border.color: Style.danger
-            border.width: 1
-            visible: root.errorMsg !== ""
+            border.width: showErr ? 1 : 0
+            visible: Layout.preferredHeight > 0.5 || opacity > 0.01
+
+            Behavior on Layout.preferredHeight { NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
+            Behavior on opacity { NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
 
             RowLayout {
                 anchors.fill: parent
@@ -428,13 +440,19 @@ FocusScope {
 
                 // Status / Connected Banner
                 Rectangle {
+                    readonly property bool showConn: root.wifiPower && (root.wifiActiveSsid !== "" || (wifiToggler.running && root.pendingAction === "connect"))
                     Layout.fillWidth: true
-                    height: 36
+                    Layout.preferredHeight: showConn ? 36 : 0
+                    opacity: showConn ? 1.0 : 0.0
+                    clip: true
                     radius: Style.radiusTile
                     color: Style.surfaceSubtle
                     border.color: Style.accent
-                    border.width: 1
-                    visible: root.wifiPower && (root.wifiActiveSsid !== "" || (wifiToggler.running && root.pendingAction === "connect"))
+                    border.width: showConn ? 1 : 0
+                    visible: Layout.preferredHeight > 0.5 || opacity > 0.01
+
+                    Behavior on Layout.preferredHeight { NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
+                    Behavior on opacity { NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
 
                     RowLayout {
                         anchors.fill: parent
@@ -467,13 +485,22 @@ FocusScope {
                         }
 
                         Rectangle {
-                            visible: root.wifiActiveSsid !== "" && !wifiToggler.running
-                            implicitWidth: discLbl.implicitWidth + 14
+                            readonly property bool showDisc: root.wifiActiveSsid !== "" && !wifiToggler.running
+                            opacity: showDisc ? 1.0 : 0.0
+                            Layout.preferredWidth: showDisc ? (discLbl.implicitWidth + 14) : 0
                             height: 22
+                            clip: true
+                            visible: Layout.preferredWidth > 0.5 || opacity > 0.01
                             radius: 11
                             color: discM.containsMouse ? Style.cardBgHover : Style.cardBg
-                            border.color: Style.cardBorder
+                            border.color: discM.containsMouse ? Style.danger : Style.cardBorder
                             border.width: 1
+                            scale: discM.pressed ? 0.94 : (discM.containsMouse ? 1.04 : 1.0)
+                            Behavior on Layout.preferredWidth { NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutCubic } }
+                            Behavior on opacity { NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
+                            Behavior on scale { SpringAnimation { spring: 5.5; damping: 0.30; epsilon: Style.springScaleEpsilon } }
+                            Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
+                            Behavior on border.color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
                             Text {
                                 id: discLbl
                                 anchors.centerIn: parent
@@ -481,9 +508,10 @@ FocusScope {
                                 font.family: Style.fontFamily; font.pixelSize: Style.fontSizeCaption
                                 font.weight: Style.fontWeightSemibold
                                 color: discM.containsMouse ? Style.danger : Style.textLight
+                                Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
                             }
                             MouseArea {
-                                id: discM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                id: discM; anchors.fill: parent; hoverEnabled: true; enabled: parent.showDisc; cursorShape: Qt.PointingHandCursor
                                 onClicked: root.disconnectActive()
                             }
                         }
@@ -528,23 +556,47 @@ FocusScope {
                 // Network List
                 ListView {
                     id: wifiList
-                    Layout.fillWidth: true; Layout.fillHeight: true
-                    model: root.wifiPower && root.wifiNetworks ? root.wifiNetworks : []
+                    readonly property bool hasNets: root.wifiPower && root.wifiNetworks && root.wifiNetworks.length > 0
+                    Layout.fillWidth: true; Layout.fillHeight: hasNets
+                    Layout.preferredHeight: hasNets ? -1 : 0
+                    model: hasNets ? root.wifiNetworks : []
                     clip: true
                     spacing: 4
-                    visible: root.wifiPower && root.wifiNetworks && root.wifiNetworks.length > 0
+                    opacity: hasNets ? 1.0 : 0.0
+                    visible: opacity > 0.01
+
+                    Behavior on opacity { NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
+
+                    add: Transition {
+                        ParallelAnimation {
+                            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 200; easing.type: Easing.OutQuad }
+                            NumberAnimation { property: "scale"; from: 0.96; to: 1; duration: 200; easing.type: Easing.OutQuad }
+                        }
+                    }
+                    remove: Transition {
+                        ParallelAnimation {
+                            NumberAnimation { property: "opacity"; to: 0; duration: 150; easing.type: Easing.OutQuad }
+                            NumberAnimation { property: "scale"; to: 0.95; duration: 150; easing.type: Easing.OutQuad }
+                        }
+                    }
+                    displaced: Transition {
+                        SpringAnimation { properties: "y"; spring: 5.0; damping: 0.45; epsilon: 0.25 }
+                    }
 
                     delegate: Rectangle {
                         width: wifiList.width
                         height: Style.drawerItemHeight
                         radius: Style.radiusTile
                         readonly property bool isBusy: wifiToggler.running && root.pendingSsid === modelData.ssid
-                        color: modelData.active ? Style.itemBgActive : (netM.containsMouse ? Style.itemBgHover : Style.itemBg)
-                        border.color: modelData.active ? Style.accent : Style.cardBorder
+                        readonly property bool isHovered: netM.containsMouse || forgetM.containsMouse
+                        color: modelData.active ? Style.itemBgActive : (isHovered ? Style.itemBgHover : Style.itemBg)
+                        border.color: modelData.active ? Style.accent : (isHovered ? Style.borderStrong : Style.cardBorder)
                         border.width: 1
+                        scale: netM.pressed ? 0.985 : 1.0
 
-                        Behavior on color { ColorAnimation { duration: Style.animFast; easing.type: Easing.OutQuad } }
-                        Behavior on border.color { ColorAnimation { duration: Style.animFast; easing.type: Easing.OutQuad } }
+                        Behavior on scale { SpringAnimation { spring: 5.5; damping: 0.35; epsilon: Style.springScaleEpsilon } }
+                        Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
+                        Behavior on border.color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
 
                         MouseArea {
                             id: netM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -571,39 +623,55 @@ FocusScope {
 
                             M3Icon {
                                 name: "wifi"
-                                color: modelData.active ? Style.accent : Style.textSecondary
+                                color: modelData.active ? Style.accent : (isHovered ? Style.textBright : Style.textSecondary)
                                 size: 15
                                 opacity: modelData.signal > 75 ? 1.0 : (modelData.signal > 50 ? 0.8 : (modelData.signal > 25 ? 0.55 : 0.35))
+                                Behavior on opacity { NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
                             }
 
                             Text {
                                 text: modelData.ssid
                                 font.family: Style.fontFamily; font.pixelSize: Style.fontSizeSmall
                                 font.weight: modelData.active ? Style.fontWeightSemibold : Style.fontWeightRegular
-                                color: Style.textPrimary
+                                color: isHovered ? Style.textPrimary : Style.textBright
                                 Layout.fillWidth: true
                                 elide: Text.ElideRight
+                                Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
                             }
 
                             Text {
                                 text: modelData.signal + "%"
                                 font.family: Style.fontFamilyMono; font.pixelSize: Style.fontSizeCaption
-                                color: Style.textMuted
+                                color: isHovered ? Style.textSecondary : Style.textMuted
+                                Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
                             }
 
-                            // Forget button on saved networks when hovered
+                            // Forget button slides smoothly open on hover (zero snap!)
                             Rectangle {
-                                visible: modelData.saved === true && (netM.containsMouse || forgetM.containsMouse) && !isBusy
-                                width: 22; height: 22; radius: 11
-                                color: forgetM.containsMouse ? Qt.rgba(Style.danger.r, Style.danger.g, Style.danger.b, 0.2) : "transparent"
+                                readonly property bool showForget: modelData.saved === true && isHovered && !isBusy
+                                Layout.preferredWidth: showForget ? 24 : 0
+                                Layout.preferredHeight: 24
+                                opacity: showForget ? 1.0 : 0.0
+                                scale: forgetM.pressed ? 0.86 : (showForget ? 1.0 : 0.65)
+                                visible: Layout.preferredWidth > 0.5 || opacity > 0.01
+                                clip: true
+                                radius: 12
+                                color: forgetM.containsMouse ? Qt.rgba(Style.danger.r, Style.danger.g, Style.danger.b, 0.22) : "transparent"
+
+                                Behavior on Layout.preferredWidth { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
+                                Behavior on opacity { NumberAnimation { duration: 170; easing.type: Easing.OutQuad } }
+                                Behavior on scale { SpringAnimation { spring: 5.5; damping: 0.34; epsilon: Style.springScaleEpsilon } }
+                                Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
+
                                 M3Icon {
                                     anchors.centerIn: parent
                                     name: "delete"
                                     size: 13
-                                    color: forgetM.containsMouse ? Style.danger : Style.textMuted
+                                    color: forgetM.containsMouse ? Style.danger : Style.textSecondary
                                 }
                                 MouseArea {
-                                    id: forgetM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                    id: forgetM; anchors.fill: parent; hoverEnabled: true; enabled: parent.showForget
+                                    cursorShape: parent.showForget ? Qt.PointingHandCursor : Qt.ArrowCursor
                                     onClicked: function(mouse) {
                                         mouse.accepted = true;
                                         root.forgetNetwork(modelData.ssid);
@@ -616,7 +684,11 @@ FocusScope {
                                 name: isBusy ? "restart_alt" : (modelData.active ? "done" : (modelData.security ? "lock" : ""))
                                 color: (modelData.active || isBusy) ? Style.accent : (modelData.saved ? Style.textLight : Style.textMuted)
                                 size: 14
-                                visible: name !== ""
+                                Layout.preferredWidth: name !== "" ? 14 : 0
+                                opacity: name !== "" ? 1.0 : 0.0
+                                visible: Layout.preferredWidth > 0.5 || opacity > 0.01
+                                Behavior on Layout.preferredWidth { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
+                                Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutQuad } }
                                 transformOrigin: Item.Center
                                 RotationAnimation on rotation {
                                     running: isBusy

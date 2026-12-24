@@ -155,13 +155,22 @@ Item {
 
             // Clear All Button
             Rectangle {
-                implicitWidth: clearAllText.implicitWidth + 14
+                readonly property bool showClear: root.notifCount > 0
+                Layout.preferredWidth: showClear ? (clearAllText.implicitWidth + 14) : 0
                 height: 24
                 radius: 12
                 color: clearAllM.containsMouse ? Style.cardBgHover : Style.cardBg
                 border.color: Style.cardBorder
-                border.width: 1
-                visible: root.notifCount > 0
+                border.width: showClear ? 1 : 0
+                opacity: showClear ? 1.0 : 0.0
+                scale: clearAllM.pressed ? 0.94 : (clearAllM.containsMouse ? 1.04 : 1.0)
+                clip: true
+                visible: Layout.preferredWidth > 0.5 || opacity > 0.01
+
+                Behavior on Layout.preferredWidth { NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
+                Behavior on scale { SpringAnimation { spring: 5.5; damping: 0.30; epsilon: Style.springScaleEpsilon } }
+                Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
 
                 Text {
                     id: clearAllText
@@ -187,6 +196,9 @@ Item {
                 color: notifCloseM.containsMouse ? Style.cardBgHover : Style.cardBg
                 border.color: Style.cardBorder
                 border.width: 1
+                scale: notifCloseM.pressed ? 0.92 : (notifCloseM.containsMouse ? 1.06 : 1.0)
+                Behavior on scale { SpringAnimation { spring: 5.5; damping: 0.30; epsilon: Style.springScaleEpsilon } }
+                Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
                 M3Icon {
                     anchors.centerIn: parent
                     name: "close"
@@ -292,11 +304,13 @@ Item {
                     opacity: 1.0 - Math.min(0.8, Math.abs(delegateWrapper.dragOffset) / 160)
                     radius: Style.radiusTile
                     color: notifItemM.containsMouse ? Style.itemBgHover : Style.itemBg
-                    border.color: delegateWrapper.isExpanded ? Style.accent : Style.cardBorder
+                    border.color: delegateWrapper.isExpanded ? Style.accent : (notifItemM.containsMouse ? Style.borderStrong : Style.cardBorder)
                     border.width: 1
+                    scale: notifItemM.pressed ? 0.99 : 1.0
 
-                    Behavior on color { ColorAnimation { duration: Style.animFast; easing.type: Easing.OutQuad } }
-                    Behavior on border.color { ColorAnimation { duration: Style.animFast; easing.type: Easing.OutQuad } }
+                    Behavior on scale { SpringAnimation { spring: 5.5; damping: 0.36; epsilon: Style.springScaleEpsilon } }
+                    Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
+                    Behavior on border.color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
                     Behavior on x {
                         enabled: !delegateWrapper.isDragging
                         NumberAnimation { duration: 200; easing.type: Easing.OutCubic }

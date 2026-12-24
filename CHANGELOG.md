@@ -4,6 +4,16 @@ All notable changes to QuickShell Top Notch are documented here.
 
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.8.1] - 2026-12-24
+
+### Fixed
+- **Disconnected Bottom-Corner Rim Glow**: Fixed `shaders/notch_aurora.frag` (`notch_aurora.frag.qsb`) where the fast interior reject (`px < halfW - 3.5 && py < bodyH - 3.5`) discarded the middle of both rounded bottom corner arcs (`r × (1 − cos 45°)`), creating dark gaps disconnecting the rim glow and comet halo. Expanded the corner keep-zone to `rCorner + 3.5` so corners stay mathematically continuous at any radius.
+- **Fluid Drawer Hover & Reveal Animations**:
+  - Replaced snapping `visible: ... && containsMouse` toggles on Forget/Delete buttons in `components/BluetoothMenu.qml` and `components/WifiMenu.qml` with smooth animated `Layout.preferredWidth` (`0 ↔ 24px`), `opacity`, spring `scale`, and color transitions.
+  - Added smooth expand/collapse height and opacity animations to error/status/connected banners, `Disconnect`, and `Clear All` (`components/NotificationHistory.qml`).
+  - Added `add` / `remove` / spring `displaced` `ListView` transitions, animated active checkmarks in `components/AudioMenu.qml`, and spring hover/press + color transitions across `BluetoothMenu.qml`, `WifiMenu.qml`, `AudioMenu.qml`, `PowerMenu.qml`, and `NotificationHistory.qml`.
+  - Softened drawer close opacity fade (`80ms → 150ms`) in Bluetooth and Wi-Fi drawers and removed outward `scale: 1.01` on `ListView` delegates to prevent border clipping.
+
 ## [2.8.0] - 2026-12-24
 
 ### Added
