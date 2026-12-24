@@ -10,6 +10,7 @@ test_report.md
 # Ignore local developer files and guidelines
 AGENTS.md
 STATE.md
+BOB_DESIGN_NOTES.md
 quickshell_notch_tutorial.md
 .gemini_rules.md
 
@@ -19,19 +20,34 @@ scratch_*.qml
 test_*.qml
 *.save
 *.save.*
+*.bak
+*.tmp
 
-# Python cache files
+# Python & pytest cache files
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.coverage
 
-# npm
+# Node / npm
+node_modules/
 package-lock.json
 cava_config
 cava_config.*
 AI_Continuation_Document-*.md
 
-# Internal agent logs & motion design scratch
+# Editor & OS metadata
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Internal agent logs, local media & motion design scratch
 .agents/
 motion_design/
+assets/*(NoGitShow)*
 *.mp4
 *.wav
