@@ -148,16 +148,28 @@ FocusScope {
                 spacing: 4
                 model: colCard.devicesModel
 
+                add: Transition {
+                    ParallelAnimation {
+                        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 180; easing.type: Easing.OutQuad }
+                        NumberAnimation { property: "scale"; from: 0.96; to: 1; duration: 180; easing.type: Easing.OutQuad }
+                    }
+                }
+                displaced: Transition {
+                    SpringAnimation { properties: "y"; spring: 5.0; damping: 0.45; epsilon: 0.25 }
+                }
+
                 delegate: Rectangle {
                     width: devList.width
                     height: 30
                     radius: Style.radiusTile
                     color: modelData.active ? Style.itemBgActive : (itemMA.containsMouse ? Style.surfaceElevated : Style.surfaceSubtle)
-                    border.color: modelData.active ? Style.accent : Style.cardBorder
+                    border.color: modelData.active ? Style.accent : (itemMA.containsMouse ? Style.borderStrong : Style.cardBorder)
                     border.width: 1
+                    scale: itemMA.pressed ? 0.985 : 1.0
 
-                    Behavior on color { ColorAnimation { duration: Style.animFast; easing.type: Easing.OutQuad } }
-                    Behavior on border.color { ColorAnimation { duration: Style.animFast; easing.type: Easing.OutQuad } }
+                    Behavior on scale { SpringAnimation { spring: 5.5; damping: 0.35; epsilon: Style.springScaleEpsilon } }
+                    Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
+                    Behavior on border.color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
 
                     RowLayout {
                         anchors.fill: parent
@@ -167,7 +179,7 @@ FocusScope {
                         M3Icon {
                             name: colCard.isSink ? root.getSinkIcon(modelData.name) : "mic"
                             size: 13
-                            color: modelData.active ? Style.accent : Style.textSecondary
+                            color: modelData.active ? Style.accent : (itemMA.containsMouse ? Style.textBright : Style.textSecondary)
                         }
 
                         Text {
@@ -175,16 +187,21 @@ FocusScope {
                             font.family: Style.fontFamily
                             font.pixelSize: Style.fontSizeSmall
                             font.weight: modelData.active ? Style.fontWeightSemibold : Style.fontWeightRegular
-                            color: Style.textPrimary
+                            color: itemMA.containsMouse ? Style.textPrimary : Style.textBright
                             elide: Text.ElideRight
                             Layout.fillWidth: true
+                            Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
                         }
 
                         M3Icon {
-                            name: modelData.active ? "done" : ""
+                            name: "done"
                             size: 14
                             color: Style.accent
-                            visible: modelData.active
+                            opacity: modelData.active ? 1.0 : 0.0
+                            scale: modelData.active ? 1.0 : 0.65
+                            visible: opacity > 0.01
+                            Behavior on opacity { NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
+                            Behavior on scale { SpringAnimation { spring: 5.5; damping: 0.32; epsilon: Style.springScaleEpsilon } }
                         }
                     }
 
@@ -237,6 +254,9 @@ FocusScope {
                 color: rescanMA.containsMouse ? Style.cardBgHover : Style.cardBg
                 border.color: Style.cardBorder
                 border.width: 1
+                scale: rescanMA.pressed ? 0.92 : (rescanMA.containsMouse ? 1.06 : 1.0)
+                Behavior on scale { SpringAnimation { spring: 5.5; damping: 0.30; epsilon: Style.springScaleEpsilon } }
+                Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
                 M3Icon {
                     id: rescanIcon
                     anchors.centerIn: parent
@@ -261,6 +281,9 @@ FocusScope {
                 color: closeMA.containsMouse ? Style.cardBgHover : Style.cardBg
                 border.color: Style.cardBorder
                 border.width: 1
+                scale: closeMA.pressed ? 0.92 : (closeMA.containsMouse ? 1.06 : 1.0)
+                Behavior on scale { SpringAnimation { spring: 5.5; damping: 0.30; epsilon: Style.springScaleEpsilon } }
+                Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
                 M3Icon {
                     anchors.centerIn: parent
                     name: "close"

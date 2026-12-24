@@ -38,7 +38,7 @@ FocusScope {
     opacity: isOpen ? 1.0 : 0.0
     visible: opacity > 0.01
 
-    Behavior on opacity { NumberAnimation { duration: root.isOpen ? Style.animNormal : 80; easing.type: Easing.OutQuad } }
+    Behavior on opacity { NumberAnimation { duration: root.isOpen ? 200 : 150; easing.type: Easing.OutQuad } }
 
     function applyPayload(data, fromAction) {
         if (!data) return;
@@ -216,6 +216,10 @@ FocusScope {
                     : (btScanM.containsMouse ? Style.cardBgHover : Style.cardBg)
                 border.color: btDiscoverer.running ? Style.accent : Style.cardBorder
                 border.width: 1
+                scale: btScanM.pressed ? 0.94 : (btScanM.containsMouse ? 1.04 : 1.0)
+                Behavior on scale { SpringAnimation { spring: 5.5; damping: 0.30; epsilon: Style.springScaleEpsilon } }
+                Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
+                Behavior on border.color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
                 RowLayout {
                     id: scanRow
                     anchors.centerIn: parent
@@ -230,6 +234,7 @@ FocusScope {
                         font.family: Style.fontFamily; font.pixelSize: Style.fontSizeCaption
                         font.weight: Style.fontWeightSemibold
                         color: btDiscoverer.running ? Style.accent : Style.textLight
+                        Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
                     }
                 }
                 MouseArea {
@@ -245,6 +250,9 @@ FocusScope {
                 border.color: Style.cardBorder
                 border.width: 1
                 visible: root.btPower
+                scale: btRefM.pressed ? 0.92 : (btRefM.containsMouse ? 1.06 : 1.0)
+                Behavior on scale { SpringAnimation { spring: 5.5; damping: 0.30; epsilon: Style.springScaleEpsilon } }
+                Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
                 M3Icon {
                     id: btRefIcon
                     anchors.centerIn: parent
@@ -274,6 +282,9 @@ FocusScope {
                 color: btCloseM.containsMouse ? Style.cardBgHover : Style.cardBg
                 border.color: Style.cardBorder
                 border.width: 1
+                scale: btCloseM.pressed ? 0.92 : (btCloseM.containsMouse ? 1.06 : 1.0)
+                Behavior on scale { SpringAnimation { spring: 5.5; damping: 0.30; epsilon: Style.springScaleEpsilon } }
+                Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
                 M3Icon {
                     anchors.centerIn: parent
                     name: "close"
@@ -289,13 +300,19 @@ FocusScope {
 
         // === Error / Hardware Block Banner ===
         Rectangle {
+            readonly property bool showBanner: root.errorMsg !== "" || root.btBlocked
             Layout.fillWidth: true
-            height: 30
+            Layout.preferredHeight: showBanner ? 30 : 0
+            opacity: showBanner ? 1.0 : 0.0
+            clip: true
             radius: Style.radiusTile
             color: Qt.rgba(Style.danger.r, Style.danger.g, Style.danger.b, 0.14)
             border.color: Style.danger
-            border.width: 1
-            visible: root.errorMsg !== "" || root.btBlocked
+            border.width: showBanner ? 1 : 0
+            visible: Layout.preferredHeight > 0.5 || opacity > 0.01
+
+            Behavior on Layout.preferredHeight { NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
+            Behavior on opacity { NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
 
             RowLayout {
                 anchors.fill: parent
@@ -321,13 +338,19 @@ FocusScope {
 
         // === Active Pairing / Connecting Status Bar ===
         Rectangle {
+            readonly property bool showBusyBar: root.btPower && btToggler.running && root.pendingMac !== ""
             Layout.fillWidth: true
-            height: 34
+            Layout.preferredHeight: showBusyBar ? 34 : 0
+            opacity: showBusyBar ? 1.0 : 0.0
+            clip: true
             radius: Style.radiusTile
             color: Style.surfaceSubtle
             border.color: Style.accent
-            border.width: 1
-            visible: root.btPower && btToggler.running && root.pendingMac !== ""
+            border.width: showBusyBar ? 1 : 0
+            visible: Layout.preferredHeight > 0.5 || opacity > 0.01
+
+            Behavior on Layout.preferredHeight { NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
+            Behavior on opacity { NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
 
             RowLayout {
                 anchors.fill: parent
@@ -358,9 +381,14 @@ FocusScope {
 
         // === Empty / Off State ===
         Rectangle {
-            Layout.fillWidth: true; Layout.fillHeight: true
+            readonly property bool isEmpty: !root.btPower || !root.btDevices || root.btDevices.length === 0
+            Layout.fillWidth: true; Layout.fillHeight: isEmpty
+            Layout.preferredHeight: isEmpty ? -1 : 0
             color: "transparent"
-            visible: !root.btPower || !root.btDevices || root.btDevices.length === 0
+            opacity: isEmpty ? 1.0 : 0.0
+            visible: opacity > 0.01
+
+            Behavior on opacity { NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
 
             Column {
                 anchors.centerIn: parent
@@ -387,23 +415,47 @@ FocusScope {
         // === Device List ===
         ListView {
             id: btList
-            Layout.fillWidth: true; Layout.fillHeight: true
-            model: root.btPower && root.btDevices ? root.btDevices : []
+            readonly property bool hasItems: root.btPower && root.btDevices && root.btDevices.length > 0
+            Layout.fillWidth: true; Layout.fillHeight: hasItems
+            Layout.preferredHeight: hasItems ? -1 : 0
+            model: hasItems ? root.btDevices : []
             clip: true
             spacing: 4
-            visible: root.btPower && root.btDevices && root.btDevices.length > 0
+            opacity: hasItems ? 1.0 : 0.0
+            visible: opacity > 0.01
+
+            Behavior on opacity { NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
+
+            add: Transition {
+                ParallelAnimation {
+                    NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 200; easing.type: Easing.OutQuad }
+                    NumberAnimation { property: "scale"; from: 0.96; to: 1; duration: 200; easing.type: Easing.OutQuad }
+                }
+            }
+            remove: Transition {
+                ParallelAnimation {
+                    NumberAnimation { property: "opacity"; to: 0; duration: 150; easing.type: Easing.OutQuad }
+                    NumberAnimation { property: "scale"; to: 0.95; duration: 150; easing.type: Easing.OutQuad }
+                }
+            }
+            displaced: Transition {
+                SpringAnimation { properties: "y"; spring: 5.0; damping: 0.45; epsilon: 0.25 }
+            }
 
             delegate: Rectangle {
                 width: btList.width
                 height: Style.drawerItemHeight
                 radius: Style.radiusTile
                 readonly property bool isBusy: btToggler.running && root.pendingMac === modelData.mac
-                color: modelData.connected ? Style.itemBgActive : (devM.containsMouse ? Style.itemBgHover : Style.itemBg)
-                border.color: modelData.connected ? Style.accent : Style.cardBorder
+                readonly property bool isHovered: devM.containsMouse || rmM.containsMouse
+                color: modelData.connected ? Style.itemBgActive : (isHovered ? Style.itemBgHover : Style.itemBg)
+                border.color: modelData.connected ? Style.accent : (isHovered ? Style.borderStrong : Style.cardBorder)
                 border.width: 1
+                scale: devM.pressed ? 0.985 : 1.0
 
-                Behavior on color { ColorAnimation { duration: Style.animFast; easing.type: Easing.OutQuad } }
-                Behavior on border.color { ColorAnimation { duration: Style.animFast; easing.type: Easing.OutQuad } }
+                Behavior on scale { SpringAnimation { spring: 5.5; damping: 0.35; epsilon: Style.springScaleEpsilon } }
+                Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
+                Behavior on border.color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
 
                 MouseArea {
                     id: devM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -417,7 +469,7 @@ FocusScope {
 
                     M3Icon {
                         name: root.deviceIcon(modelData)
-                        color: modelData.connected ? Style.accent : Style.textSecondary
+                        color: modelData.connected ? Style.accent : (isHovered ? Style.textBright : Style.textSecondary)
                         size: 16
                     }
 
@@ -425,9 +477,10 @@ FocusScope {
                         text: modelData.name
                         font.family: Style.fontFamily; font.pixelSize: Style.fontSizeSmall
                         font.weight: modelData.connected ? Style.fontWeightSemibold : Style.fontWeightRegular
-                        color: Style.textPrimary
+                        color: isHovered ? Style.textPrimary : Style.textBright
                         Layout.fillWidth: true
                         elide: Text.ElideRight
+                        Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
                     }
 
                     // Battery percentage pill when BlueZ reports Battery1
@@ -449,26 +502,43 @@ FocusScope {
 
                     // Status tag (Connected / Paired / Pair)
                     Text {
-                        visible: !isBusy
+                        opacity: !isBusy ? 1.0 : 0.0
+                        Layout.preferredWidth: !isBusy ? implicitWidth : 0
+                        clip: true
                         text: modelData.connected ? "Connected" : (modelData.paired ? "Paired" : "Pair")
                         font.family: Style.fontFamily; font.pixelSize: Style.fontSizeCaption
                         font.weight: modelData.connected ? Style.fontWeightSemibold : Style.fontWeightRegular
-                        color: modelData.connected ? Style.accent : (modelData.paired ? Style.textMuted : Style.systemBlue)
+                        color: modelData.connected ? Style.accent : (modelData.paired ? (isHovered ? Style.textSecondary : Style.textMuted) : Style.systemBlue)
+                        Behavior on opacity { NumberAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
+                        Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
                     }
 
-                    // Forget / Unpair icon button on paired devices
+                    // Forget / Unpair icon button slides smoothly open on hover (zero snap!)
                     Rectangle {
-                        visible: modelData.paired === true && (devM.containsMouse || rmM.containsMouse) && !isBusy
-                        width: 22; height: 22; radius: 11
-                        color: rmM.containsMouse ? Qt.rgba(Style.danger.r, Style.danger.g, Style.danger.b, 0.2) : "transparent"
+                        readonly property bool showRm: modelData.paired === true && isHovered && !isBusy
+                        Layout.preferredWidth: showRm ? 24 : 0
+                        Layout.preferredHeight: 24
+                        opacity: showRm ? 1.0 : 0.0
+                        scale: rmM.pressed ? 0.86 : (showRm ? 1.0 : 0.65)
+                        visible: Layout.preferredWidth > 0.5 || opacity > 0.01
+                        clip: true
+                        radius: 12
+                        color: rmM.containsMouse ? Qt.rgba(Style.danger.r, Style.danger.g, Style.danger.b, 0.22) : "transparent"
+
+                        Behavior on Layout.preferredWidth { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { NumberAnimation { duration: 170; easing.type: Easing.OutQuad } }
+                        Behavior on scale { SpringAnimation { spring: 5.5; damping: 0.34; epsilon: Style.springScaleEpsilon } }
+                        Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
+
                         M3Icon {
                             anchors.centerIn: parent
                             name: "delete"
                             size: 13
-                            color: rmM.containsMouse ? Style.danger : Style.textMuted
+                            color: rmM.containsMouse ? Style.danger : Style.textSecondary
                         }
                         MouseArea {
-                            id: rmM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            id: rmM; anchors.fill: parent; hoverEnabled: true; enabled: parent.showRm
+                            cursorShape: parent.showRm ? Qt.PointingHandCursor : Qt.ArrowCursor
                             onClicked: function(mouse) {
                                 mouse.accepted = true;
                                 root.removeDevice(modelData);
@@ -481,7 +551,11 @@ FocusScope {
                         name: isBusy ? "restart_alt" : (modelData.connected ? "done" : "")
                         color: Style.accent
                         size: 14
-                        visible: name !== ""
+                        Layout.preferredWidth: name !== "" ? 14 : 0
+                        opacity: name !== "" ? 1.0 : 0.0
+                        visible: Layout.preferredWidth > 0.5 || opacity > 0.01
+                        Behavior on Layout.preferredWidth { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutQuad } }
                         transformOrigin: Item.Center
                         RotationAnimation on rotation {
                             running: isBusy

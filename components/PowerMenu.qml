@@ -126,6 +126,9 @@ Item {
                 color: powerCloseM.containsMouse ? Style.cardBgHover : Style.cardBg
                 border.color: Style.cardBorder
                 border.width: 1
+                scale: powerCloseM.pressed ? 0.92 : (powerCloseM.containsMouse ? 1.06 : 1.0)
+                Behavior on scale { SpringAnimation { spring: 5.5; damping: 0.30; epsilon: Style.springScaleEpsilon } }
+                Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
                 M3Icon {
                     anchors.centerIn: parent
                     name: "close"
@@ -187,6 +190,7 @@ Item {
                                 color: Qt.alpha(modelData.color, index === root.selectedIndex ? 0.25 : 0.15)
                                 border.color: Qt.alpha(modelData.color, 0.4)
                                 border.width: 1
+                                Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
 
                                 M3Icon {
                                     anchors.centerIn: parent
@@ -267,8 +271,9 @@ Item {
                         radius: 18
                         color: pCancelM.containsMouse ? Style.cardBgHover : Style.cardBg
                         border.color: Style.controlBorder
-
-                        Behavior on color { ColorAnimation { duration: Style.animFast; easing.type: Easing.OutQuad } }
+                        scale: pCancelM.pressed ? 0.95 : (pCancelM.containsMouse ? 1.04 : 1.0)
+                        Behavior on scale { SpringAnimation { spring: 5.5; damping: 0.30; epsilon: Style.springScaleEpsilon } }
+                        Behavior on color { ColorAnimation { duration: Style.animNormal; easing.type: Easing.OutQuad } }
 
                         Text {
                             anchors.centerIn: parent
