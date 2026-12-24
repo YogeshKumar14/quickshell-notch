@@ -79,7 +79,12 @@ DEFAULTS = {
     "aurora_audio_reactive": True,
     "aurora_audio_gain": 1.0,
     "aurora_motion_reactive": True,
-    "aurora_fps_mode": "adaptive"
+    "aurora_fps_mode": "adaptive",
+    "bottom_glow_enabled": True,
+    "bottom_glow_height": 150,
+    "bottom_glow_opacity": 0.75,
+    "bottom_glow_sensitivity": 1.0,
+    "bottom_glow_60fps": False
 }
 
 def coerce_value(key, val):
