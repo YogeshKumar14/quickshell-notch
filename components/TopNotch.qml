@@ -345,33 +345,6 @@ FocusScope {
     property real highlightSpringDampingVal: 0.25
     property int gridAnimDurationVal: 120
 
-    // Drop Shadow Parameters
-    property bool shadowEnabledVal: true
-    property string shadowColorVal: "#000000"
-    property real shadowOpacityVal: 0.45
-    property int shadowRadiusVal: 18
-    property int shadowYOffsetVal: 4
-    property real shadowSpreadVal: 0.10
-
-    readonly property color resolvedShadowColor: {
-        var op = Math.max(0.0, Math.min(1.0, root.shadowOpacityVal));
-        try {
-            var hex = (root.shadowColorVal || "").toString().trim();
-            if (hex === "accent") {
-                return Qt.rgba(Style.accent.r, Style.accent.g, Style.accent.b, op);
-            }
-            if (hex !== "") {
-                var c = Qt.color(hex);
-                if (c && c.toString() !== "invalid") {
-                    return Qt.rgba(c.r, c.g, c.b, op);
-                }
-            }
-            return Qt.rgba(0, 0, 0, op);
-        } catch (e) {
-            return Qt.rgba(0, 0, 0, op);
-        }
-    }
-
     // Visualizer Parameters
     property bool visualizerEnabledVal: true
     property string visualizerStyleVal: "bars"
@@ -917,12 +890,6 @@ FocusScope {
                     if (data.highlight_spring_tension !== undefined) root.highlightSpringTensionVal = data.highlight_spring_tension;
                     if (data.highlight_spring_damping !== undefined) root.highlightSpringDampingVal = data.highlight_spring_damping;
                     if (data.grid_anim_duration !== undefined) root.gridAnimDurationVal = data.grid_anim_duration;
-                    if (data.shadow_enabled !== undefined) root.shadowEnabledVal = data.shadow_enabled;
-                    if (data.shadow_color !== undefined) root.shadowColorVal = data.shadow_color;
-                    if (data.shadow_opacity !== undefined) root.shadowOpacityVal = data.shadow_opacity;
-                    if (data.shadow_radius !== undefined) root.shadowRadiusVal = data.shadow_radius;
-                    if (data.shadow_y_offset !== undefined) root.shadowYOffsetVal = data.shadow_y_offset;
-                    if (data.shadow_spread !== undefined) root.shadowSpreadVal = data.shadow_spread;
                     if (data.aurora_enabled !== undefined) root.auroraEnabledVal = data.aurora_enabled;
                     if (data.aurora_idle_visible !== undefined) root.auroraIdleVisibleVal = data.aurora_idle_visible;
                     if (data.aurora_color_mode !== undefined) root.auroraColorModeVal = data.aurora_color_mode;
@@ -1555,10 +1522,6 @@ FocusScope {
     // MPRIS Media properties
     property int _mprisTrigger: 0
     property bool cameraActive: false
-
-    function refreshActivePlayer() {
-        root._mprisTrigger++;
-    }
 
     Instantiator {
         id: mprisInstantiator

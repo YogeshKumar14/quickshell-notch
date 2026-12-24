@@ -1,6 +1,6 @@
 # QuickShell Top Notch
 
-[![Release](https://img.shields.io/badge/release-v2.7.1-blue.svg?style=flat-square)](https://github.com/YogeshKumar14/quickshell-notch/releases)
+[![Release](https://img.shields.io/badge/release-v2.8.0-blue.svg?style=flat-square)](https://github.com/YogeshKumar14/quickshell-notch/releases)
 [![License](https://img.shields.io/badge/license-MIT-green.svg?style=flat-square)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-106%20passed-brightgreen.svg?style=flat-square)](tests/)
 [![E2E Tests](https://img.shields.io/badge/e2e-59%20passed-brightgreen.svg?style=flat-square)](scripts/core/e2e_test_suite.py)
@@ -8,9 +8,9 @@
 [![Hyprland](https://img.shields.io/badge/Hyprland-%E2%89%A50.49-00A86B.svg?style=flat-square)](https://hyprland.org)
 [![QuickShell](https://img.shields.io/badge/QuickShell-v0.3.1+-orange.svg?style=flat-square)](https://quickshell.outfoxxed.me/)
 
-A customized, high-performance desktop status bar and interactive dynamic island built with [QuickShell](https://quickshell.outfoxxed.me/) (Qt6 / QML), styled with dynamic [Matugen](https://github.com/InioX/matugen) (and [Wallust](https://github.com/explosion-mental/wallust)) Material You palette extraction, typography in Apple SF Pro & SF Mono, and vector iconography via official Apple SF Symbols. Deeply integrated with Hyprland, PipeWire / WirePlumber, NetworkManager, BlueZ, and SwayNC.
+A smooth, lightweight dynamic island and status bar for [Hyprland](https://hyprland.org) built with [QuickShell](https://quickshell.outfoxxed.me/). Automatically adapts its colors to your wallpaper using [Matugen](https://github.com/InioX/matugen) or [Wallust](https://github.com/explosion-mental/wallust), pairs Apple SF Pro typography with SF Symbols icons, and integrates with PipeWire, NetworkManager, BlueZ, and MPRIS media players.
 
-Top Notch morphs dynamically between a compact top-center status pill and an expanded 3-column system control dashboard — powered by unified single-body spring scaling, synchronized visualizer dynamics, and zero-snap calibrated bounce physics.
+Top Notch morphs fluidly between a compact top-center pill and an expanded dashboard for media, apps, wallpapers, hardware stats, and quick settings.
 
 ---
 
@@ -19,52 +19,48 @@ Top Notch morphs dynamically between a compact top-center status pill and an exp
 ### Video Demonstration
 <video src="assets/notch_demo.mp4" width="100%" controls="controls"></video>
 
-### Media Controller & Expanded Dashboard (Tab 0)
-| Active Media Playback & Scrubber | Expanded Standby Dashboard |
+### Media Controller & Audio Routing (Tab 0 & Drawer)
+| Active Media Playback & Scrubber | Audio Output & Input Drawer |
 | :---: | :---: |
-| ![Media Controller](assets/showcase1.png)<br><sub>Tab 0: MPRIS media controls, squircle album art, timeline scrubber & 7-day calendar</sub> | ![Expanded Dashboard](assets/showcase3.png)<br><sub>Expanded standby dashboard with full status bar header</sub> |
+| ![Media Controller](assets/showcase1.png)<br><sub>Tab 0: MPRIS media controls, squircle album art, wallpaper-synced Aurora bloom & 7-day calendar</sub> | ![Audio Routing Drawer](assets/showcase3.png)<br><sub>Apple Dark Glass 2-column PipeWire output sink & input source switcher</sub> |
 
 ### App Launcher & Wallpaper Selector (Tabs 1 & 2)
 | Fast App Launcher | Dynamic Wallpaper Selector |
 | :---: | :---: |
-| ![App Launcher](assets/showcase4.png)<br><sub>Tab 1: Search-filtered application grid with cached matching</sub> | ![Wallpaper Selector](assets/showcase5.png)<br><sub>Tab 2: Wallpaper thumbnail grid with Matugen CAM16 palette generation</sub> |
+| ![App Launcher](assets/showcase4.png)<br><sub>Tab 1: Search-filtered application grid with Apple Dark Glass cards</sub> | ![Wallpaper Selector](assets/showcase5.png)<br><sub>Tab 2: Wallpaper thumbnail grid with Matugen / Wallust palette sync</sub> |
 
 ### Hardware Monitoring & System Controls (Tab 3 & OSD)
 | Hardware Stats Dashboard | Interactive Hardware OSD |
 | :---: | :---: |
-| ![Hardware Stats](assets/showcase6.png)<br><sub>Tab 3: Anti-aliased CPU/RAM/Net sparklines and disk storage gauge</sub> | ![Hardware OSD](assets/showcase7.png)<br><sub>Top-center volume & brightness OSD overlay with rotating impulse icon</sub> |
+| ![Hardware Stats](assets/showcase6.png)<br><sub>Tab 3: Native FileView CPU/RAM/Net sparklines and disk storage ring</sub> | ![Hardware OSD](assets/showcase7.png)<br><sub>Top-center brightness OSD overlay with banana yellow accent & rotating sun icon</sub> |
 
-### Compact Status Pill & Ambient Elevation
+### Settings Control Center & Live Aurora Preview
+![Settings Aurora Tab](assets/showcase8.png)
+*Revamped Apple Dark Glass 5-page Settings window with live interactive GPU Aurora shader preview, presets, custom palette controls, and performance pacing.*
+
+### Compact Visualizer Pill
 ![Compact Status Pill](assets/showcase2.png)
-*Compact pill featuring active workspace indicators (dot 4 active), clock readout, and hardware-accelerated ambient drop shadow.*
+*Compact pill displaying album art thumbnail, CAVA audio spectrum, track title, concave bezel ears, and wallpaper-synced hairline Aurora rim.*
 
 ---
 
 ## Features
 
-- **Unified Single-Body Spring Scaling**: Re-anchored viewport container where media controls, 7-day calendar timeline, and header bar scale organically as an indivisible unified body with notch physical spring physics ($4.5 / 0.30$ spring, `springPageEpsilon: 0.0005`, zero end-of-transition snap).
-- **Synchronized Visualizer & Compact Pill Dynamics**: Real-time spring scaling (`pillSpringScale`) and vertical bounce follow-through (`bounceCenterY`) across all compact pill states (audio visualizer spectrum, clock readout, and workspace indicators). A seamless visualizer expansion handshake (`wasVisualizerActive`, 350ms settling timer) completely eliminates visualizer crushing, premature pill narrowing, and clock flashing during expansion.
-- **Hardware-Accelerated Configurable Drop Shadow Engine**: Multi-component ambient elevation engine (`DropShadow` with unified `shadowProxy` bridging the solid notch container and dripping ear canvases) featuring 5 presets (Subtle, Soft, Intense, Wallust Glow, Custom) with real-time blur radius, opacity, vertical elevation, and spread tuning, zero-clipped via expanded LayerShell surface margins.
-- **Anti-Aliased Concave Ear Squircles**: Dynamic 1:1 canvas sizing and reactive geometry listeners for seamless inverted dripping ears (`TopNotch.qml`), eliminating rectangular clipping block artifacts and rendering pixel-perfect organic squircle curves into the display bezel.
-- **Pure Lua Hyprland Modular Architecture**: 100% pure Lua Hyprland integration (`hyprland.lua` and `quickshell_hypr.lua`) with complete elimination of legacy `.conf` files, native `rgba(...)` color byte ordering, atomic persistence, and seamless modular Lua loading (`~/.config/hypr/lua/`).
-- **Multi-Window Layout Safeguards & Boundary Clamping**: Strict mathematical boundary protection across all Hyprland sizing parameters (`gaps_in` [0, 60], `gaps_out` [0, 100], `border_size` [0, 10], `rounding` [0, 50]), preventing off-screen window collapse and layout disintegration during smart-gap transitions.
-- **Multi-Instance File Manager Keybind**: Hyprland `SUPER + E` binding configured with `--new-window` flag for Nautilus, bypassing single-instance focus stealing to allow opening multiple tiled file manager windows seamlessly.
-- **Workspace Overlay**: Real-time workspace indicators on the compact pill — occupied workspaces are highlighted, clicking a dot jumps to that workspace, and clicking anywhere expands the notch.
-- **Tab 0 — MPRIS Media Controller**: Modern 3-column landscape architecture with dynamic album art, hardware-accelerated anti-aliased squircle corner clipping (`OpacityMask`), circular audio visualizer, multi-tier track duration resolver ([`mpris_duration.py`](scripts/notch/mpris_duration.py)), atomic seeking engine with $-10\text{s}$ rewind button ([`mpris_seek.py`](scripts/notch/mpris_seek.py)), jitter-free fluid sliders (`Easing.OutQuad`), and native `Quickshell.Services.Mpris`.
-- **Tab 1 — Fast App Launcher**: Desktop application scanner with icon path matching, search filtering, and flatpak walk-pruning. Caches results and automatically re-scans when packages change.
-- **Tab 2 — Wallpaper Selector**: Dynamic grid with parallel thumbnail generation, active wallpaper highlight, and atomic wallpaper changes via `awww` paired with Matugen / Wallust palette transitions.
-- **Tab 3 — Hardware Stats Dashboard**: Real-time CPU, RAM, and Network load graphs rendered with anti-aliased sparkline canvas paths, plus disk storage monitoring. Polling automatically sleeps while hidden (0% idle overhead) with configurable refresh intervals.
-- **Dedicated Audio Routing Drawer**: Dedicated 2-column quick settings overlay ([`AudioMenu.qml`](components/AudioMenu.qml)) for 1-click Output Sink (Speakers, Bluetooth Headphones, DACs) and Input Source (Microphones) routing via PipeWire `wpctl`, smart vector icon detection, active checkmark badges, and outside click-to-dismiss.
-- **Wi-Fi & Bluetooth Panels**: Interactive drawers to scan networks, connect, toggle devices, and view signal strength via `nmcli` and `bluetoothctl` backends.
-- **Per-Frequency Multi-Band Audio Visualizer**: CAVA-driven reactive spectrum with 3 customizable visualizer styles (bars, wave, pulsar), DSP noise floor filtering, and battery-saver sleep mode when collapsed or idle.
-- **Notification Center**: QuickShell hosts the D-Bus notification server directly; drawer displays notification history cards with smooth 180ms staggered card dismissal animations (`notifs`, `notifs:clear`).
-- **Volume & Brightness OSD**: Compact $240\times 34\text{px}$ OSD overlay with rotating Sun icon ($\pm 45^\circ$), jitter-free fluid sliders (`Easing.OutQuad`), and instantaneous dismissal on notch/drawer interaction.
-- **Material 3 Expressive Dynamic Battery Capsule**: Battery capsule (19×10.5px) with solid crisp white outline, animated fluid fill bar, light bright yellow charging bolt (`#FFE81F`), and Apple iOS 4-tier dark mode palette (Charging Green `#30D158`, Normal White `#FFFFFF`, Low Power Yellow `#FFD60A`, Critical Red `#FF453A`).
-- **Official Apple SF Symbols & SF Pro Typography**: Official Apple SF Symbols vector icons ([`components/M3Icon.qml`](components/M3Icon.qml) with 2x retina density and mipmapping) and Apple SF Pro / SF Mono typography hierarchy.
-- **Matugen 4.2.0 Dynamic Theming**: High-speed zero-cache CAM16 palette generation pipeline with 11 custom Material You templates ([`templates/matugen/`](templates/matugen/)) for Hyprland, SwayNC, Cava, Waybar, Kitty, Rofi, etc., with backward-compatible Wallust support.
-- **Settings Controller**: 4-card grouped Settings window with Matugen/Wallust gliding pills, jitter-free fluid sliders, live Hyprland pure Lua batch persistence, animation tuning, and notch geometry controls.
-- **Direct Tab Switching IPC**: Direct navigation via socket commands (`stats`, `tab:0`, `tab:1`, `tab:2`, `tab:3`) allowing instant tab switching without toggling the notch closed.
-- **Authentic E2E & Verification Suites**: Automated pytest verification suite ([`tests/`](tests/)) covering unit/subsystem invariants (`tests/test_unit_subsystems.py`), D-Bus MPRIS seek/duration tests (`tests/test_mpris_seek.py`), and a multi-tier live subsystem integration suite ([`scripts/core/e2e_test_suite.py`](scripts/core/e2e_test_suite.py)) with real PipeWire/D-Bus/CAVA/Hyprland interfaces.
+- **Fluid Spring Animations**: Smooth, bouncy transitions between compact pill, expanded dashboard, tabs, and drawers with no sudden snapping.
+- **Wallpaper-Synced Aurora & Rim**: Soft ambient blooms, a subtle hairline rim, and a traveling perimeter comet that react to music, motion, and wallpaper colors — seamlessly tracing the curved top bezel ears.
+- **Apple Dark Glass Design**: Translucent dark glass cards, crisp hairline borders, SF Pro / SF Mono typography, and SF Symbols icons tuned for readability over OLED black.
+- **Media Controller (Tab 0)**: Play/pause, seek, skip, and rewind controls with album art, a 7-day calendar strip, and live MPRIS integration.
+- **Fast App Launcher (Tab 1)**: Cached desktop app grid with instant search filtering.
+- **Wallpaper Selector (Tab 2)**: Thumbnail grid powered by `awww` that switches wallpapers and updates your system color palette automatically.
+- **Hardware Stats (Tab 3)**: Live CPU, RAM, Network, and Disk monitoring read directly from the kernel with minimal overhead, pausing automatically when hidden.
+- **Live Audio Visualizer**: CAVA-powered reactive spectrum in the compact pill with three styles (`Bars`, `Wave`, `Pulsar`) that sleeps when idle.
+- **Quick Drawers & OSD**: Built-in drawers for PipeWire audio routing, Wi-Fi, Bluetooth, notifications, and power actions — plus compact volume and brightness popups.
+- **Workspace Indicator**: Shows active and occupied Hyprland workspaces on the compact pill; click a dot to switch.
+- **Battery Indicator**: Clean capsule icon with live percentage, charging indicator, and color-coded status tiers.
+- **Revamped Settings Window**: 5-page control center (`Hyprland`, `Notch`, `Aurora`, `Visualizer`, `System & Apps`) featuring a live Aurora preview, quick presets, custom colors, and instant apply without restarting.
+- **Pure Lua Hyprland Config**: Persists window gaps, borders, blur, shadows, and input settings directly to `~/.config/hypr/quickshell_hypr.lua`.
+- **Lightweight by Design**: Native file reads for system stats, battery, and brightness, adaptive animation pacing, and direct IPC commands for keybinds.
+- **Automated Testing**: 106 pytest checks covering core subsystems, media seeking, OSD/theme parity, and live integration.
 
 ---
 
@@ -115,7 +111,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/YogeshKumar14/quickshell-not
 
 ### Method 2: Arch Linux PKGBUILD / AUR
 
-A standard Arch Linux compliant [`PKGBUILD`](PKGBUILD) adhering to `v2.6.0` release packaging standards is included in the repository root and [`packaging/`](packaging/) directory.
+A standard Arch Linux compliant [`PKGBUILD`](PKGBUILD) adhering to `v2.8.0` release packaging standards is included in the repository root and [`packaging/`](packaging/) directory.
 
 #### Using an AUR Helper (e.g. `paru` or `yay`):
 ```bash
@@ -216,6 +212,7 @@ yay -S --needed quickshell matugen awww
 | `swaync` | Notification backend helper (QuickShell hosts notification server directly) |
 | `qt6-5compat` | Provides `Qt5Compat.GraphicalEffects` for image blending and squircle masking |
 | `qt6-svg` | Vector SVG icon rendering |
+| `qt6-shadertools` *(optional)* | Provides `qsb` to recompile `shaders/notch_aurora.frag` if customized (precompiled `.qsb` is included) |
 | SF Pro & SF Mono Fonts | macOS system typography (automatically registered by `install.sh`) |
 
 #### Step 3: Fonts Setup
@@ -282,7 +279,7 @@ quickshell-notch notifs:clear  # Clear notifications with staggered animation
 quickshell-notch wifi          # Toggle Wi-Fi drawer
 quickshell-notch bluetooth     # Toggle Bluetooth drawer
 quickshell-notch settings      # Open Notch Settings window
-quickshell-notch settings 1    # Open Settings window directly to tab index (0..3)
+quickshell-notch settings 2    # Open Settings window directly to tab index (0..4, e.g. Aurora)
 quickshell-notch reload_settings # Reload preferences from disk without restarting daemon
 
 # Hardware OSD
@@ -381,8 +378,9 @@ Socket path: `/tmp/quickshell-notch.sock` — send commands directly via `quicks
 | `notifs:clear` | Clear active notifications with staggered 180ms card dismissal |
 | `wifi` | Toggle Wi-Fi network selector drawer |
 | `bluetooth` / `bt` | Toggle Bluetooth device drawer (`bt` is an alias) |
+| `power` | Toggle Power actions overlay |
 | `settings` | Toggle Notch Settings window |
-| `settings:tab:<0-3>` | Open Settings window directly to tab index (0: Hyprland, 1: Notch Island, 2: Visualizer, 3: System & Apps) |
+| `settings:tab:<0-4>` | Open Settings window directly to tab index (0: Hyprland, 1: Notch, 2: Aurora, 3: Visualizer, 4: System & Apps) |
 | `osd:vol:<0-150>` | Display Volume OSD with percentage (clamped 0..150) |
 | `osd:bri:<0-100>` | Display Brightness OSD with percentage (clamped 0..100) |
 | `reload_settings` | Reload notch preferences from disk without restarting daemon |
@@ -406,7 +404,7 @@ Socket path: `/tmp/quickshell-notch.sock` — send commands directly via `quicks
 │   ├── MediaController.qml        # Tab 0: MPRIS media controls, circular visualizer, sliders
 │   ├── AppLauncher.qml            # Tab 1: App grid launcher with cached matching
 │   ├── WallpaperSelector.qml      # Tab 2: Wallpaper grid selector & thumbnail cache
-│   ├── HardwareStats.qml          # Tab 3: Real-time CPU/RAM/Disk/Network gauges
+│   ├── HardwareStats.qml          # Tab 3: Native FileView CPU/RAM/Net sparklines & Disk ring
 │   ├── StatusBar.qml              # Expanded header bar, segmented tab switcher, battery capsule
 │   ├── OsdOverlay.qml             # Volume/brightness OSD popup with rotating icon impulse
 │   ├── AudioMenu.qml              # Audio sink/source switcher and stream controls
@@ -414,8 +412,8 @@ Socket path: `/tmp/quickshell-notch.sock` — send commands directly via `quicks
 │   ├── BluetoothMenu.qml          # Bluetooth devices panel
 │   ├── PowerMenu.qml              # Power actions overlay
 │   ├── NotificationHistory.qml    # Notification history drawer & D-Bus integration
-│   ├── SettingsWindow.qml         # Configuration options panel (4-tab grouped cards)
-│   ├── CustomSlider.qml           # Fluid slider with Easing.OutQuad monotonicity
+│   ├── SettingsWindow.qml         # Apple Dark Glass 5-page sidebar with live Aurora preview
+│   ├── CustomSlider.qml           # Clamped fluid slider (Easing.OutQuad, zero overshoot)
 │   ├── CustomSwitch.qml           # Styled toggle switch
 │   ├── M3Icon.qml                 # Apple macOS SF Symbols & glyph vector icon renderer
 │   └── SparklineCanvas.qml        # CPU/RAM graph rendering
@@ -428,9 +426,13 @@ Socket path: `/tmp/quickshell-notch.sock` — send commands directly via `quicks
 │   └── matugen/
 │       ├── config.toml            # Matugen configuration definition
 │       └── templates/             # 11 Material You templates (Hyprland, CAVA, SwayNC, etc.)
-├── tests/                         # Pytest automated unit, D-Bus & E2E verification suite
+├── shaders/                       # Unified GPU SDF aurora & perimeter comet shader
+│   ├── notch_aurora.frag          # GLSL 440 source (soft blooms, rim, comet, ear wedge)
+│   └── notch_aurora.frag.qsb      # Precompiled Qt6 shader bundle (qsb)
+├── tests/                         # Pytest automated unit, D-Bus, OSD & E2E verification suite
 │   ├── test_unit_subsystems.py    # Unit & subsystem invariants (QML, apps, walls, settings, icons)
 │   ├── test_mpris_seek.py         # D-Bus mock verification for MPRIS seek & duration engine
+│   ├── test_osd_and_theme.py      # Runtime qmltestrunner, OSD rotation & theme parity tests
 │   └── test_e2e.py                # 4-tier authentic end-to-end integration tests
 ├── scripts/
 │   ├── core/
@@ -467,7 +469,8 @@ Socket path: `/tmp/quickshell-notch.sock` — send commands directly via `quicks
 │       ├── mpris_duration.py      # Multi-tier track duration resolver with caching
 │       └── mpris_seek.py          # Atomic MPRIS seek engine with D-Bus / playerctl fallback
 ├── theme/
-│   └── Style.qml                  # Global colors, fonts, radii, and spring physics tokens
+│   ├── Style.qml                  # Apple Dark Glass tokens, fonts, radii, and spring physics
+│   └── Icons.js                   # SF Symbols & glyph-to-SVG mapping library
 └── assets/
     ├── icons/                     # Apple macOS SF Symbols SVGs
     ├── fonts/                     # SF Pro & SF Mono system typography
@@ -533,7 +536,7 @@ Scripts detect `QUICKSHELL_SANDBOX=1` and skip all Hyprland side-effects (no set
 | Wi-Fi / Bluetooth panels always empty | NetworkManager or Bluetooth services not active: `sudo systemctl enable --now NetworkManager bluetooth`. |
 | Visualizer never animates | `cava` missing or PipeWire daemon not running (`pipewire`, `pipewire-pulse`, `wireplumber`). |
 | Settings don't survive Hyprland restart | Persistence file must be imported in `hyprland.lua` (`pcall(dofile, os.getenv("HOME") .. "/.config/hypr/quickshell_hypr.lua")`). |
-| Clipped or misaligned expanded notch | The expanded height is dynamic per tab; adjust `expanded_height` in Settings window → Notch Island tab (Tab 1). |
+| Clipped or misaligned expanded notch | The expanded height is dynamic per tab; adjust `expanded_height` in Settings window → Notch tab (Tab 1). |
 
 ---
 
