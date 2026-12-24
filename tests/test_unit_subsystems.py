@@ -433,15 +433,8 @@ def test_no_hardcoded_user_home_paths():
     assert not violations, f"Hardcoded /home/<user> path in: {violations}"
 
 
-def test_system_info_and_device_levels_bounds():
-    """Verify get_system_info.py and get_device_levels.py emit valid numeric schemas."""
-    sys_info = json.loads(subprocess.check_output(
-        [sys.executable, str(SCRIPTS_DIR / "desktop" / "get_system_info.py")], text=True
-    ))
-    assert 0 <= sys_info["cpu"] <= 100
-    assert 0 <= sys_info["ram"] <= 100
-    assert 0 <= sys_info["disk"] <= 100
-
+def test_device_levels_bounds():
+    """Verify get_device_levels.py emits a valid numeric schema."""
     dev_levels = json.loads(subprocess.check_output(
         [sys.executable, str(SCRIPTS_DIR / "desktop" / "get_device_levels.py")], text=True
     ))

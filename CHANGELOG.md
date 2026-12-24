@@ -4,6 +4,34 @@ All notable changes to QuickShell Top Notch are documented here.
 
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.8.0] - 2026-12-24
+
+### Added
+- **Wallpaper-Synced GPU Aurora & Perimeter Comet Shader**:
+  - Added unified dual-pass SDF fragment shader (`shaders/notch_aurora.frag` → `shaders/notch_aurora.frag.qsb`) rendering soft elliptical Gaussian blooms, a hairline base rim, and a traveling audio/motion-reactive comet arc seamlessly across both the notch body and concave top ears.
+  - Dynamically syncs a 3-stop palette (`dark` / `mid` / `bright`) from Wallust `Style.accent` with smooth `480ms` color transitions, ambient breathing in all notch states, and spatial physics (expand/collapse flow, tab sweeps, OSD focus glow, notification downward wave, and bass beat ripples).
+- **Revamped Settings Window & Dedicated Aurora Tab (`settings:tab:2`)**:
+  - Redesigned `components/SettingsWindow.qml` into a clean Apple Dark Glass sidebar control center (`860×680`) with monochrome/accent-tinted icons, rounded hairline surfaces (zero corner bleed), luminance-aware active pill text contrast, `Discard` / `Reset Page` / `Apply Changes` footer, and `Ctrl+S` / `Esc` shortcuts.
+  - Added live interactive mini-notch Aurora preview (driven by the production shader) with **Pulse Beat** testing, 5 presets (`Subtle`, `Balanced`, `Vibrant`, `Rim Only`, `Off`), custom palette swatches + hex input, and 17 persisted `aurora_*` options in `scripts/notch/get_notch_settings.py` (legacy `shadow_*` keys retained for schema compatibility).
+  - Exposed previously hidden persisted controls (`master_ratio`, `blur_size`, `expanded_height`, `auto_close`, `wallpaper_dir`) and widened `settings:tab:` IPC bounds to `0..4` in `shell.qml` and `bin/quickshell-notch`.
+
+### Changed
+- **Apple Dark Glass Theme & Clean Geometry**:
+  - Updated `theme/Style.qml` to translucent white-alpha glass fills, hairline borders, and stepped white-alpha text hierarchy for crisp legibility over dynamic aurora blooms.
+  - Removed all drop shadows (`DropShadow` graphical effect and analytical SDF shadow) and fixed the 1px vertical right-ear seam at fractional widths via `seamOverlap: 2` and `z: -1` on `InvertedEarCanvas`.
+- **Native `FileView` Telemetry & Full Performance Pass**:
+  - Replaced `get_system_info.py` polling with native in-process `Quickshell.Io.FileView` reads (`/proc/stat`, `/proc/meminfo`, `/proc/net/dev`, `waitForJob()`, `200ms` initial delta sample) and a rare `df -P /` check (on Stats open, refreshed every `60s`).
+  - Migrated battery and backlight monitoring to auto-discovered portable `FileView` sysfs reads and parallel direct `wpctl` calls (zero Python telemetry forks at runtime).
+  - Added two-gear Aurora pacing (`FrameAnimation` only during active/audio/60fps; lightweight `Timer` when calm), quantized uniform updates, integer `InvertedEarCanvas` repaint guarding, minute-aligned clock ticks, relaxed `devicePollTimer` (`8s` / `30s`), gated `visualizerFrame`, shader early-outs & algebraic falloff curves, `mipmap: root.size > 48` in `M3Icon.qml`, parallelized `get_device_levels.py`, and fast string framing in `stream_audio_visualizer.py`.
+  - Measured idle active thread CPU sum reduced from `10.0%` to `4.0%` (**-60%**), RSS from `316.9 MB` to `300.2 MB`, and VSZ from `837.0 MB` to `732.0 MB`.
+
+### Fixed
+- **Settings Window Corner Bleed & Clutter**: Matched corner radii across sidebar, footer, and top ambient sheen with an overlay border, simplified the `Settings` title header, aligned icons to the monochrome theme, and removed the unused status card and filler subtitles.
+- **CustomSlider Fill Overshoot**: Clamped fill width to track bounds with `clip: true` and replaced `SpringAnimation` with `NumberAnimation` (`Easing.OutQuad`, `150ms`) so 100% sliders never overshoot past card borders.
+
+### Removed
+- Deleted `scripts/desktop/get_system_info.py` and updated `tests/test_unit_subsystems.py`, `README.md`, and `ARCHITECTURE.md` (106/106 pytest tests passing).
+
 ## [2.7.1] - 2026-12-17
 
 ### Changed

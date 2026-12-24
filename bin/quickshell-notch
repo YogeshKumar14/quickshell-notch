@@ -308,18 +308,18 @@ case "$CMD" in
         ;;
     settings:tab:*)
         idx="${CMD#settings:tab:}"
-        if [[ ! "$idx" =~ ^[0-3]$ ]]; then
-            echo "Error: invalid settings tab index '$idx'. Valid indices: 0 (Hyprland), 1 (Notch Island), 2 (Visualizer), 3 (System & Apps)" >&2
+        if [[ ! "$idx" =~ ^[0-4]$ ]]; then
+            echo "Error: invalid settings tab index '$idx'. Valid indices: 0 (Hyprland), 1 (Notch), 2 (Aurora), 3 (Visualizer), 4 (System & Apps)" >&2
             exit 1
         fi
         cmd_ipc "$CMD"
         ;;
     settings)
         if [ $# -gt 0 ]; then
-            if [[ "$1" =~ ^[0-3]$ ]]; then
+            if [[ "$1" =~ ^[0-4]$ ]]; then
                 cmd_ipc "settings:tab:$1"
             else
-                echo "Error: invalid settings tab index '$1'. Valid indices: 0 (Hyprland), 1 (Notch Island), 2 (Visualizer), 3 (System & Apps)" >&2
+                echo "Error: invalid settings tab index '$1'. Valid indices: 0 (Hyprland), 1 (Notch), 2 (Aurora), 3 (Visualizer), 4 (System & Apps)" >&2
                 exit 1
             fi
         else

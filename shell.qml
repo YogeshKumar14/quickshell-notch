@@ -134,7 +134,7 @@ Scope {
                             }
                         } else if (cmd.startsWith("settings:tab:")) {
                             var tabIdx = parseInt(cmd.split(":")[2]);
-                            if (!isNaN(tabIdx) && tabIdx >= 0 && tabIdx <= 3) {
+                            if (!isNaN(tabIdx) && tabIdx >= 0 && tabIdx <= 4) {
                                 settingsUnloadTimer.stop();
                                 settingsLoader.targetTab = tabIdx;
                                 if (!settingsLoader.active) {

@@ -45,7 +45,7 @@ graph TD
     subgraph Backends["Asynchronous Python Backends"]
         CAVA["stream_audio_visualizer.py"]
         DevLevels["get_device_levels.py"]
-        SysInfo["get_system_info.py"]
+        SysInfo["Native FileView (/proc, /sys) + df"]
         AppScanner["get_apps.py"]
         WallScanner["scan_wallpapers.py"]
         AudioBackend["manage_audio.py"]
@@ -126,8 +126,7 @@ graph TD
 │   ├── desktop/                  # Desktop metadata providers
 │   │   ├── apply_wallpaper.sh    # Non-blocking wallpaper changer with wallust trigger
 │   │   ├── get_apps.py           # .desktop parser with icon heuristic resolver
-│   │   ├── get_device_levels.py  # Audio (wpctl), brightness, battery sysfs poller
-│   │   ├── get_system_info.py    # Zero-dependency /proc parser (CPU, RAM, Disk, Net)
+│   │   ├── get_device_levels.py  # CLI/test helper (TopNotch uses native FileView + wpctl)
 │   │   ├── get_wallust_colors.sh # Wallust accent color reader
 │   │   ├── manage_audio.py       # PipeWire / WirePlumber audio stream & device manager
 │   │   └── scan_wallpapers.py    # Multi-threaded image scanner & thumbnailer

@@ -14,50 +14,50 @@ pragma Singleton
 import QtQuick
 
 QtObject {
-    // === Pure Black OLED Palette ===
+    // === Pure Black OLED Base & Translucent Apple Dark Glass Surfaces ===
     /** Pure black notch background */
     readonly property color background: "#000000"
-    /** Elevated card surface background */
-    readonly property color cardBg: "#1C1C1E"
-    /** Hovered card surface background */
-    readonly property color cardBgHover: "#2C2C2E"
-    /** Card border outline color */
-    readonly property color cardBorder: "#2C2C2E"
+    /** Elevated translucent glass card surface (~8% white) */
+    readonly property color cardBg: "#14FFFFFF"
+    /** Hovered translucent glass card surface (~14% white) */
+    readonly property color cardBgHover: "#24FFFFFF"
+    /** Hairline glass card border outline (~13% white) */
+    readonly property color cardBorder: "#22FFFFFF"
 
-    // === Typography Colors (Apple HIG Labels) ===
+    // === Typography Colors (Stepped White-Alpha for Dynamic Aurora Harmony) ===
     /** Primary readable white text */
     readonly property color textPrimary: "#FFFFFF"
-    /** Bright off-white label color */
-    readonly property color textBright: "#E5E5EA"
-    /** Light muted chrome icon/label color */
-    readonly property color textLight: "#AEAEB2"
-    /** Secondary dimmed text for subtitles (macOS Secondary Label) */
-    readonly property color textSecondary: "#8E8E93"
-    /** Muted text for captions and placeholders (macOS Tertiary Label) */
-    readonly property color textMuted: "#636366"
+    /** Bright off-white label color (~92% white) */
+    readonly property color textBright: "#EBFFFFFF"
+    /** Light muted chrome icon/label color (~78% white) */
+    readonly property color textLight: "#C7FFFFFF"
+    /** Secondary dimmed text for subtitles (~62% white) */
+    readonly property color textSecondary: "#9EFFFFFF"
+    /** Muted text for captions and placeholders (~44% white) */
+    readonly property color textMuted: "#70FFFFFF"
     /** Dark text contrast color when rendered on top of accent */
     readonly property color textOnAccent: "#FFFFFF"
 
-    // === Surface & Item Colors ===
+    // === Surface & Item Colors (Apple Dark Glass Alpha Ramp) ===
     readonly property color surfaceDark: "#000000"
-    readonly property color surfaceSubtle: "#141416"
-    readonly property color surfaceHover: "#1C1C1E"
-    readonly property color surfaceElevated: "#242426"
-    readonly property color surfaceTrack: "#3A3A3C"
-    readonly property color surfaceBorderSubtle: "#2C2C2E"
-    readonly property color borderStrong: "#5A5A5E"
+    readonly property color surfaceSubtle: "#10FFFFFF"
+    readonly property color surfaceHover: "#1EFFFFFF"
+    readonly property color surfaceElevated: "#26FFFFFF"
+    readonly property color surfaceTrack: "#2EFFFFFF"
+    readonly property color surfaceBorderSubtle: "#1EFFFFFF"
+    readonly property color borderStrong: "#42FFFFFF"
     readonly property color surfaceWindow: "#161618"
-    readonly property color divider: "#2C2C2E"
-    readonly property color inputBorder: "#3A3A3C"
-    readonly property color controlBorder: "#3A3A3C"
+    readonly property color divider: "#1CFFFFFF"
+    readonly property color inputBorder: "#28FFFFFF"
+    readonly property color controlBorder: "#28FFFFFF"
     readonly property color overlayLight: "#1AFFFFFF"
     readonly property color overlayHover: "#2EFFFFFF"
 
-    // === List Item & Card Delegate Backgrounds ===
-    readonly property color itemBg: "#161618"
-    readonly property color itemBgHover: "#1C1C1E"
-    readonly property color itemBgActive: "#2C2C2E"
-    readonly property color itemBorder: "#2C2C2E"
+    // === List Item & Card Delegate Backgrounds (Translucent Glass) ===
+    readonly property color itemBg: "#12FFFFFF"
+    readonly property color itemBgHover: "#1FFFFFFF"
+    readonly property color itemBgActive: "#2CFFFFFF"
+    readonly property color itemBorder: "#20FFFFFF"
 
     // === macOS & iOS Semantic Colors ===
     readonly property color appleMusicRed: "#FA2D48"
